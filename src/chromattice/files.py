@@ -19,7 +19,7 @@ def read_config(path):
         return yaml.safe_load(file.attrs["config"])
 
 
-def create_h5(path, config, seed, genome, lattice, geometry):
+def create_h5(path, config, seed, genome, lattice, geometry, loops):
     """Create the file and write all that does not change over time."""
     n_beads = len(genome.chromosome)
     file = h5py.File(path, "w")
@@ -36,6 +36,7 @@ def create_h5(path, config, seed, genome, lattice, geometry):
     file["chain"] = genome.chain            # chromosome XII is cut in two
     file["start_bp"] = genome.start_bp
     file["bead_type"] = genome.bead_type    # see type_names
+    file["loops"] = loops                   # pairs of beads
 
     bead_nm = geometry.bead_nm
     file.attrs.update({
@@ -63,6 +64,7 @@ def export_gsd(h5_path, gsd_path):
         chromosome = file["chromosome"][:]
         chain = file["chain"][:]
         bead_type = file["bead_type"][:]
+        loops = file["loops"][:]
         type_names = list(file.attrs["type_names"])
         bead_nm = file.attrs["bead_nm"]
         spb = file.attrs["spb_nm"]
@@ -70,7 +72,8 @@ def export_gsd(h5_path, gsd_path):
 
     # Draw a bond between consecutive beads of the same chain
     i = np.flatnonzero(chain[:-1] == chain[1:])
-    bonds = np.stack([i, i + 1], axis=1)
+    chain_bonds = np.stack([i, i + 1], axis=1)
+    bonds = np.concatenate([chain_bonds, loops])
 
     # The SPB does not exist in the simulation, add it for the eyes
     frame = gsd.hoomd.Frame()
@@ -84,8 +87,8 @@ def export_gsd(h5_path, gsd_path):
     # Chromosome number (1 to 16), to color the beads by "Charge" in OVITO
     frame.particles.charge = np.append(chromosome + 1, 0)
     frame.bonds.N = len(bonds)
-    frame.bonds.types = ["chain"]
-    frame.bonds.typeid = np.zeros(len(bonds), np.uint32)
+    frame.bonds.types = ["chain", "loop"]
+    frame.bonds.typeid = np.repeat([0, 1], [len(chain_bonds), len(loops)])
     frame.bonds.group = bonds
 
     with gsd.hoomd.open(gsd_path, "w") as out:

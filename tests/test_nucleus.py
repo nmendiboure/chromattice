@@ -98,6 +98,14 @@ def test_telomeres_are_at_the_edge(nucleus):
     assert r.min() > 0.75
 
 
+def test_loops_are_closed(nucleus):
+    start, end = nucleus["loops"].T
+    assert len(start) > 0
+    vector = nucleus["positions"][:, start] - nucleus["positions"][:, end]
+    distance = np.linalg.norm(vector, axis=2) / nucleus["bead_nm"]
+    assert distance.mean() < 2
+
+
 def test_seed_decides_everything(config, tmp_path):
     config = config | {"run": {
         "warmup_steps": 0, "frames": 2, "steps_per_frame": 100}}
@@ -118,7 +126,8 @@ def test_gsd_for_ovito(path, nucleus, tmp_path):
     with gsd.hoomd.open(out) as frames:
         assert len(frames) == len(nucleus["positions"])
         assert frames[-1].particles.N == n_beads + 1  # + the SPB
-        assert frames[-1].bonds.N == n_beads - 17  # 17 chains
+        n_loops = len(nucleus["loops"])
+        assert frames[-1].bonds.N == n_beads - 17 + n_loops  # 17 chains
         np.testing.assert_allclose(
             frames[-1].particles.position[:-1], nucleus["positions"][-1],
             rtol=1e-5,

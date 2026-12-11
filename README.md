@@ -68,6 +68,8 @@ In OVITO, add *Color coding* on *Charge* to get one color per chromosome.
 | `lattice.py`               | the grid and the possible moves          |
 | `rules.py`                 | nucleus, nucleolus, SPB, telomeres       |
 | `start.py`                 | starting position                        |
+| `loops.py`                 | cohesin loops, drawn for each nucleus    |
+| `scc1_peaks.tsv`           | where cohesins sit (Costantino 2020)     |
 | `engine.py`                | the Monte-Carlo loop                     |
 | `simulate.py`              | one nucleus, or many in parallel         |
 | `files.py`                 | HDF5 and GSD files                       |

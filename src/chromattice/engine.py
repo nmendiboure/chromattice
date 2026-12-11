@@ -10,7 +10,6 @@ from chromattice.genome import TELOMERE
 from chromattice.lattice import BEAD, CHAIN_END, MOVES, N_MOVES
 
 TELOMERE_REACH = 1.6  # beads (60 nm at 2 kb)
-LOOP_SPRING = 5.0     # kT per bead^2
 
 
 class Nucleus(NamedTuple):
@@ -26,10 +25,11 @@ class Nucleus(NamedTuple):
     bond_step: np.ndarray
     site_xyz: np.ndarray
     telomere_attraction: float
+    loop_spring: float
 
 
 def make_nucleus(sites, genome, lattice, site_energy, bending,
-                 telomere_attraction, loops=()):
+                 telomere_attraction, loops=(), loop_spring=5):
     site = np.array(sites, np.int32)
 
     # CHAIN_END between two chains, and twice at the very end so that
@@ -59,6 +59,7 @@ def make_nucleus(sites, genome, lattice, site_energy, bending,
         bond_step=lattice.bond_step.astype(np.int32),
         site_xyz=lattice.xyz,
         telomere_attraction=float(telomere_attraction),
+        loop_spring=float(loop_spring),
     )
 
 
@@ -89,9 +90,9 @@ def pair_energy(i, site_i, nucleus):
     if j >= 0:
         stretch = distance(site_i, site[j], site_xyz) - 1
         if 0 < stretch <= 3:
-            energy += 0.5 * LOOP_SPRING * stretch ** 2
+            energy += 0.5 * nucleus.loop_spring * stretch ** 2
         elif stretch > 3:
-            energy += LOOP_SPRING * (3 * stretch - 4.5)
+            energy += nucleus.loop_spring * (3 * stretch - 4.5)
     return energy
 
 
@@ -102,7 +103,7 @@ def run_steps(n_steps, nucleus, rng):
     Returns the share of tries that were accepted.
     """
     (site, bond, occupancy, bead_type, partner, _, site_energy, bending,
-     bond_step, _, _) = nucleus
+     bond_step, _, _, _) = nucleus
     n_beads = len(site)
     accepted = 0
 

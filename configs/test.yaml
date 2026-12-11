@@ -9,7 +9,12 @@ nucleus:
                             # sets the bead size (64 nm here)
 
 chromatin:
-  persistence_length_nm: 69   # stiffness: below this length, DNA looks straight
+  stiffness_kt: 1.08        # cost of a bend between two beads
+
+loops:                      # made by the cohesins
+  cohesins_per_mb: 25       # 0 = no loops
+  active_sites: 0.56        # share of the Scc1 sites used in each nucleus
+  spring_kt: 5              # strength, per bead^2
 
 nucleolus:
   volume_fraction: 0.30     # share of the nucleus

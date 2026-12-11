@@ -9,7 +9,13 @@ nucleus:
                             # sets the bead size (37.5 nm here)
 
 chromatin:
-  persistence_length_nm: 69   # stiffness: below this length, DNA looks straight
+  stiffness_kt: 1.84        # cost of a bend; 1.84 = persistence length of
+                            # 49 nm (below it, DNA looks straight)
+
+loops:                      # made by the cohesins
+  cohesins_per_mb: 45       # 0 = no loops
+  active_sites: 0.95        # share of the Scc1 sites used in each nucleus
+  spring_kt: 5              # strength, per bead^2
 
 nucleolus:
   volume_fraction: 0.30     # share of the nucleus
@@ -19,15 +25,15 @@ nucleolus:
 
 centromeres:
   spb_position: 0.95        # 0 = nucleus center, 1 = wall
-  spb_distance_nm: 400      # length of the microtubules
+  spb_distance_nm: 350      # length of the microtubules
   tolerance_nm: 25          # free within +/- this distance
   spring_kt: 5              # pull-back strength, per bead^2
 
 telomeres:
   radius: 0.95              # 0 = nucleus center, 1 = wall
-  tolerance_nm: 22
+  tolerance_nm: 50
   spring_kt: 5
-  attraction_kt: 3          # between two telomeres closer than 60 nm
+  attraction_kt: 1.15       # between two telomeres closer than 60 nm
 
 # 1 step = each bead tries to move once, on average
 run:

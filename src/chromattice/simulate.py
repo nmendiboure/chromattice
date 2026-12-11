@@ -9,6 +9,7 @@ from chromattice import engine, rules
 from chromattice.files import create_h5, nucleus_path, read_config
 from chromattice.genome import DNA, make_genome
 from chromattice.lattice import Lattice, bending_energies
+from chromattice.loops import draw_loops
 from chromattice.start import place_chromosomes
 
 
@@ -25,10 +26,13 @@ def simulate(config, seed, output, verbose=True):
     allowed = np.isfinite(site_energy[DNA])
     sites = place_chromosomes(genome, lattice, allowed, rng)
 
-    stiffness = config["chromatin"]["persistence_length_nm"] / bead_nm
+    loops = draw_loops(genome, config["bead_bp"], config["loops"], rng)
+
     nucleus = engine.make_nucleus(
-        sites, genome, lattice, site_energy, bending_energies(stiffness),
-        config["telomeres"]["attraction_kt"],
+        sites, genome, lattice, site_energy,
+        bending_energies(config["chromatin"]["stiffness_kt"]),
+        config["telomeres"]["attraction_kt"], loops,
+        config["loops"]["spring_kt"],
     )
 
     run = config["run"]
@@ -37,13 +41,14 @@ def simulate(config, seed, output, verbose=True):
     n_warmup = run["warmup_steps"] // steps
     n_total = n_warmup + n_frames
     if verbose:
-        print(f"Nucleus {seed}: {len(sites)} beads of {bead_nm:.1f} nm")
+        print(f"Nucleus {seed}: {len(sites)} beads of {bead_nm:.1f} nm, "
+              f"{len(loops)} loops")
 
     # Write under a temporary name: a file with its final name is complete
     output.parent.mkdir(parents=True, exist_ok=True)
     unfinished = output.with_suffix(".part")
-    with create_h5(unfinished, config, seed, genome, lattice,
-                   geometry) as file:
+    with create_h5(unfinished, config, seed, genome, lattice, geometry,
+                   loops) as file:
         engine.run_steps(0, nucleus, rng)  # compile before timing
         start = time.perf_counter()
         for k in range(n_total):

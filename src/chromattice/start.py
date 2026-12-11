@@ -20,7 +20,7 @@ def find_columns(lattice, allowed):
             while (allowed[lattice.site((x + z % 2, y, z))]
                    and allowed[lattice.site((x + z % 2, y, -z))]):
                 z += 1
-            if z > 5:
+            if z > 8:  # shorter ones would be stuck against the wall
                 columns.append((x, y, z - 1))
     return columns
 
@@ -46,16 +46,22 @@ def place_chromosomes(genome, lattice, allowed, rng):
         raise RuntimeError("Nucleus too small to place the 16 chromosomes")
     chosen = rng.permutation(columns)[:n_chromosomes]
 
-    # Each chromosome = two arms that start from the centromere (z = 0)
+    # Each chromosome = two arms that start from the centromere (z = 0). Each
+    # arm goes up or down at random, independently: the nucleus remembers it
+    # for a long time, so always sending them apart would bias the result.
     free = allowed.copy()
     arms = []
     for c, (x, y, height) in enumerate(chosen):
         left = genome.centromere[c] - genome.first[c] + 1
         right = genome.last[c] - genome.centromere[c] + 1
-        for n_beads, side in ((left, -1), (right, 1)):
-            # Zigzag between x and x+1, to stay on fcc sites
-            path = [lattice.site((x + z % 2, y, side * z))
-                    for z in range(min(n_beads, height + 1))]
+        inward = -1 if y > 0 else 1
+        for n_beads, shift in ((left, 0), (right, inward)):
+            side = rng.choice([-1, 1])
+            path = [lattice.site((x, y, 0))]
+            for z in range(1, min(n_beads, height)):
+                # Zigzag between x and x+1, to stay on fcc sites
+                xyz = (x + (z + shift) % 2, y + shift, side * z)
+                path.append(lattice.site(xyz))
             free[path] = False
             arms.append((path, n_beads))
 
