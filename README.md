@@ -60,6 +60,24 @@ chromattice export data/g2m_2kb/nucleus_0001.h5
 
 In OVITO, add *Color coding* on *Charge* to get one color per chromosome.
 
+## Units
+
+- **kT**: the energy of thermal agitation, the unit of all energies.
+  1 kT = 4.2·10⁻²¹ J = 4.2 pN·nm = 0.6 kcal/mol (at 30 °C). A cost of
+  1 kT is easily paid, 20 kT almost never.
+- **Bead size** b: chosen so that the N beads fill a share `density` of the
+  nucleus: density = N·b³ / (2·radius)³. At 2 kb, b = 37.5 nm.
+- **Bend**: θ is the angle between two bonds (0 = straight). It costs
+  E = κ·(1 − cos θ) kT, with κ = `stiffness_kt`.
+- **Persistence length** P: the length over which the chain keeps its
+  direction. P = −b / ln⟨cos θ⟩. For a smooth chain, P ≈ κ·b. On the grid
+  there are only a few angles and some bonds have length 0, so that formula
+  is wrong: we measured κ = 1.84 → P = 49 nm (not 69). The same stiffness as
+  a bending rigidity: A = P·kT ≈ 205 pN·nm².
+- **Springs** (loops, centromeres, telomeres): E = ½·k·d² kT, with
+  k = `spring_kt` and d the stretch in beads (beyond the tolerance, or
+  beyond touching for loops). Loops grow linearly beyond 3 beads.
+
 ## Code
 
 | File in `src/chromattice/` | Content                                  |
