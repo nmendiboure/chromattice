@@ -1,0 +1,161 @@
+"""The Monte-Carlo engine: beads move at random, following the rules."""
+
+from math import exp, sqrt
+from typing import NamedTuple
+
+import numpy as np
+from numba import njit
+
+from chromattice.genome import TELOMERE
+from chromattice.lattice import BEAD, CHAIN_END, MOVES, N_MOVES
+
+TELOMERE_REACH = 1.6  # beads (60 nm at 2 kb)
+LOOP_SPRING = 5.0     # kT per bead^2
+
+
+class Nucleus(NamedTuple):
+    """Everything the engine needs. The first 3 arrays change at each move."""
+    site: np.ndarray           # where each bead is
+    bond: np.ndarray           # bond[i] links bead i-1 to bead i
+    occupancy: np.ndarray      # number of beads on each site
+    bead_type: np.ndarray
+    partner: np.ndarray        # other end of the cohesin loop, -1 if none
+    telomeres: np.ndarray
+    site_energy: np.ndarray    # see rules.py
+    bending: np.ndarray        # see lattice.py
+    bond_step: np.ndarray
+    site_xyz: np.ndarray
+    telomere_attraction: float
+
+
+def make_nucleus(sites, genome, lattice, site_energy, bending,
+                 telomere_attraction, loops=()):
+    site = np.array(sites, np.int32)
+
+    # CHAIN_END between two chromosomes, and twice at the very end so that
+    # the engine can always read bond[i + 2].
+    bond_of_step = {step: b for b, step in enumerate(lattice.bond_step)}
+    bond = np.full(len(site) + 2, CHAIN_END, np.int8)
+    bond[1:len(site)] = [bond_of_step.get(step, CHAIN_END)
+                         for step in np.diff(site)]
+    bond[genome.first] = CHAIN_END
+
+    occupancy = np.bincount(site, minlength=lattice.n_sites).astype(np.int8)
+
+    partner = np.full(len(site), -1, np.int32)
+    for a, b in loops:
+        partner[a], partner[b] = b, a
+
+    return Nucleus(
+        site=site,
+        bond=bond,
+        occupancy=occupancy,
+        bead_type=genome.bead_type.astype(np.int8),
+        partner=partner,
+        telomeres=np.flatnonzero(genome.bead_type == TELOMERE),
+        site_energy=site_energy,
+        bending=bending,
+        bond_step=lattice.bond_step.astype(np.int32),
+        site_xyz=lattice.xyz,
+        telomere_attraction=float(telomere_attraction),
+    )
+
+
+@njit(inline="always")
+def distance(site_a, site_b, site_xyz):
+    """Distance between two sites, in beads."""
+    d2 = 0
+    for k in range(3):
+        d2 += (int(site_xyz[site_a, k]) - int(site_xyz[site_b, k])) ** 2
+    return sqrt(d2) / BEAD
+
+
+@njit
+def pair_energy(i, site_i, nucleus):
+    """Energy of bead i with its distant partners, if it were on site_i."""
+    site, site_xyz = nucleus.site, nucleus.site_xyz
+    energy = 0.0
+
+    # Telomeres close to each other attract each other
+    if nucleus.bead_type[i] == TELOMERE:
+        for j in nucleus.telomeres:
+            if j != i and distance(site_i, site[j], site_xyz) < TELOMERE_REACH:
+                energy -= nucleus.telomere_attraction
+
+    # Cohesin loop: a spring, at rest when the two beads are neighbours.
+    # Beyond 3 beads the force stays constant, or far beads would freeze.
+    j = nucleus.partner[i]
+    if j >= 0:
+        stretch = distance(site_i, site[j], site_xyz) - 1
+        if 0 < stretch <= 3:
+            energy += 0.5 * LOOP_SPRING * stretch ** 2
+        elif stretch > 3:
+            energy += LOOP_SPRING * (3 * stretch - 4.5)
+    return energy
+
+
+@njit
+def run_steps(n_steps, nucleus, rng):
+    """Run n_steps. 1 step = N tries, N being the number of beads.
+
+    Returns the share of tries that were accepted.
+    """
+    (site, bond, occupancy, bead_type, partner, _, site_energy, bending,
+     bond_step, _, _) = nucleus
+    n_beads = len(site)
+    accepted = 0
+
+    for _ in range(n_steps * n_beads):
+        # One random number is enough to draw a bead (integer part)
+        # and one of its possible moves (decimal part).
+        x = rng.random() * n_beads
+        i = int(x)
+        x -= i
+
+        before, after = bond[i], bond[i + 1]
+        option = int(x * N_MOVES[before, after])
+        new_before = MOVES[before, after, option, 0]
+        new_after = MOVES[before, after, option, 1]
+
+        old = site[i]
+        if before != CHAIN_END:
+            new = site[i - 1] + bond_step[new_before]
+        else:
+            new = site[i + 1] - bond_step[new_after]
+        if new == old:
+            continue
+
+        # One bead per site, except two neighbours of the same chain:
+        # a bond equal to 0 means that bead i joins one of its neighbours.
+        n_there = occupancy[new]
+        joins = new_before == 0 or new_after == 0
+        if n_there > 1 or (n_there == 1 and not joins):
+            continue
+
+        kind = bead_type[i]
+        delta = site_energy[kind, new] - site_energy[kind, old]
+
+        # Moving bead i changes 3 angles: at beads i-1, i and i+1.
+        # At a chain end the missing angles are worth 0.
+        b, c = bond[i - 1], bond[i + 2]
+        delta += (bending[b, new_before] - bending[b, before]
+                  + bending[new_before, new_after] - bending[before, after]
+                  + bending[new_after, c] - bending[after, c])
+
+        if kind == TELOMERE or partner[i] >= 0:
+            delta += pair_energy(i, new, nucleus)
+            delta -= pair_energy(i, old, nucleus)
+
+        # Metropolis rule: always go down in energy, sometimes go up.
+        # On a forbidden site delta is infinite and exp(-delta) is 0.
+        if delta > 0 and rng.random() >= exp(-delta):
+            continue
+
+        site[i] = new
+        bond[i] = new_before
+        bond[i + 1] = new_after
+        occupancy[old] -= 1
+        occupancy[new] += 1
+        accepted += 1
+
+    return accepted / max(n_steps * n_beads, 1)

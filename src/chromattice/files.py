@@ -1,0 +1,83 @@
+"""Result files: HDF5 to store a nucleus, GSD to look at it in OVITO."""
+
+import h5py
+import numpy as np
+import yaml
+
+from chromattice import __version__
+from chromattice.genome import CHROMOSOMES, TYPE_NAMES
+from chromattice.lattice import BEAD
+
+
+def create_h5(path, config, seed, genome, lattice, geometry):
+    """Create the file and write all that does not change over time."""
+    n_beads = len(genome.chromosome)
+    file = h5py.File(path, "w")
+
+    # Positions are saved in lattice units: small integers, 1 byte each.
+    # position in nm = position * nm_per_unit
+    if lattice.half > 127:
+        raise ValueError("Nucleus too large: positions do not fit in 1 byte")
+    file.create_dataset(
+        "positions", (config["run"]["frames"], n_beads, 3), np.int8,
+        chunks=(1, n_beads, 3), compression="gzip",
+    )
+    file["chromosome"] = genome.chromosome  # 0 to 15
+    file["start_bp"] = genome.start_bp
+    file["bead_type"] = genome.bead_type    # see type_names
+
+    bead_nm = geometry.bead_nm
+    file.attrs.update({
+        "version": __version__,
+        "seed": seed,
+        "config": yaml.safe_dump(config, sort_keys=False),
+        "chromosome_names": list(CHROMOSOMES),
+        "type_names": TYPE_NAMES,
+        "bead_nm": bead_nm,
+        "nm_per_unit": bead_nm / BEAD,
+        "radius_nm": geometry.radius * bead_nm,
+        "spb_nm": geometry.spb * bead_nm,
+        "nucleolus_center_nm": geometry.nucleolus_center * bead_nm,
+        "nucleolus_axes_nm": geometry.nucleolus_axes * bead_nm,
+    })
+    return file
+
+
+def export_gsd(h5_path, gsd_path):
+    """Convert a result to GSD. Lengths are in nm."""
+    import gsd.hoomd
+
+    with h5py.File(h5_path) as file:
+        positions = file["positions"][:] * file.attrs["nm_per_unit"]
+        chromosome = file["chromosome"][:]
+        bead_type = file["bead_type"][:]
+        type_names = list(file.attrs["type_names"])
+        bead_nm = file.attrs["bead_nm"]
+        spb = file.attrs["spb_nm"]
+        box = 2.2 * file.attrs["radius_nm"]
+
+    # Draw a bond between consecutive beads of the same chromosome
+    i = np.flatnonzero(chromosome[:-1] == chromosome[1:])
+    bonds = np.stack([i, i + 1], axis=1)
+
+    # The SPB does not exist in the simulation, add it for the eyes
+    frame = gsd.hoomd.Frame()
+    frame.configuration.box = [box, box, box, 0, 0, 0]
+    frame.particles.N = len(chromosome) + 1
+    frame.particles.types = type_names + ["spb"]
+    frame.particles.typeid = np.append(bead_type, len(type_names))
+    frame.particles.diameter = np.append(
+        np.full(len(chromosome), bead_nm), 3 * bead_nm
+    )
+    # Chromosome number (1 to 16), to color the beads by "Charge" in OVITO
+    frame.particles.charge = np.append(chromosome + 1, 0)
+    frame.bonds.N = len(bonds)
+    frame.bonds.types = ["chain"]
+    frame.bonds.typeid = np.zeros(len(bonds), np.uint32)
+    frame.bonds.group = bonds
+
+    with gsd.hoomd.open(gsd_path, "w") as out:
+        for step, xyz in enumerate(positions):
+            frame.configuration.step = step
+            frame.particles.position = np.vstack([xyz, spb])
+            out.append(frame)

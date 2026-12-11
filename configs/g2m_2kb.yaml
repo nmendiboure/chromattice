@@ -1,0 +1,36 @@
+# Yeast nucleus in G2/M, 1 bead = 2 kb. About 5 minutes per nucleus.
+# kT = energy of thermal agitation: 1 kT is easily crossed, 20 kT almost never.
+
+bead_bp: 2000
+
+nucleus:
+  radius_nm: 1000
+  density: 0.04             # share of the nucleus filled by the beads;
+                            # sets the bead size (37.5 nm here)
+
+chromatin:
+  persistence_length_nm: 69   # stiffness: below this length, DNA looks straight
+
+nucleolus:
+  volume_fraction: 0.30     # share of the nucleus
+  center: 0.55              # 0 = nucleus center, 1 = wall opposite the SPB
+  shape: [1.15, 1.0, 0.9]   # relative lengths of its 3 axes
+  rdna_pull_kt: 20          # pulls the rDNA inside
+
+centromeres:
+  spb_position: 0.95        # 0 = nucleus center, 1 = wall
+  spb_distance_nm: 400      # length of the microtubules
+  tolerance_nm: 25          # free within +/- this distance
+  spring_kt: 5              # pull-back strength, per bead^2
+
+telomeres:
+  radius: 0.95              # 0 = nucleus center, 1 = wall
+  tolerance_nm: 22
+  spring_kt: 5
+  attraction_kt: 3          # between two telomeres closer than 60 nm
+
+# 1 step = each bead tries to move once, on average
+run:
+  warmup_steps: 1_000_000   # forget the starting position, nothing is saved
+  frames: 200               # positions saved to the file
+  steps_per_frame: 5_000
