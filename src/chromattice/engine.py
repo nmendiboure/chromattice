@@ -32,13 +32,14 @@ def make_nucleus(sites, genome, lattice, site_energy, bending,
                  telomere_attraction, loops=()):
     site = np.array(sites, np.int32)
 
-    # CHAIN_END between two chromosomes, and twice at the very end so that
+    # CHAIN_END between two chains, and twice at the very end so that
     # the engine can always read bond[i + 2].
     bond_of_step = {step: b for b, step in enumerate(lattice.bond_step)}
     bond = np.full(len(site) + 2, CHAIN_END, np.int8)
     bond[1:len(site)] = [bond_of_step.get(step, CHAIN_END)
                          for step in np.diff(site)]
-    bond[genome.first] = CHAIN_END
+    new_chain = np.flatnonzero(np.diff(genome.chain)) + 1
+    bond[new_chain] = CHAIN_END
 
     occupancy = np.bincount(site, minlength=lattice.n_sites).astype(np.int8)
 

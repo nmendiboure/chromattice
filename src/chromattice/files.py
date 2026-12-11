@@ -23,6 +23,7 @@ def create_h5(path, config, seed, genome, lattice, geometry):
         chunks=(1, n_beads, 3), compression="gzip",
     )
     file["chromosome"] = genome.chromosome  # 0 to 15
+    file["chain"] = genome.chain            # chromosome XII is cut in two
     file["start_bp"] = genome.start_bp
     file["bead_type"] = genome.bead_type    # see type_names
 
@@ -50,14 +51,15 @@ def export_gsd(h5_path, gsd_path):
     with h5py.File(h5_path) as file:
         positions = file["positions"][:] * file.attrs["nm_per_unit"]
         chromosome = file["chromosome"][:]
+        chain = file["chain"][:]
         bead_type = file["bead_type"][:]
         type_names = list(file.attrs["type_names"])
         bead_nm = file.attrs["bead_nm"]
         spb = file.attrs["spb_nm"]
         box = 2.2 * file.attrs["radius_nm"]
 
-    # Draw a bond between consecutive beads of the same chromosome
-    i = np.flatnonzero(chromosome[:-1] == chromosome[1:])
+    # Draw a bond between consecutive beads of the same chain
+    i = np.flatnonzero(chain[:-1] == chain[1:])
     bonds = np.stack([i, i + 1], axis=1)
 
     # The SPB does not exist in the simulation, add it for the eyes

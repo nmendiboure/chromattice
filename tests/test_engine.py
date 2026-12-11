@@ -15,6 +15,7 @@ def small_nucleus(n_beads, stiffness, loops=()):
     lattice = Lattice(radius=15)
     genome = Genome(
         chromosome=np.zeros(n_beads, int),
+        chain=np.zeros(n_beads, int),
         start_bp=np.arange(n_beads),
         bead_type=np.full(n_beads, DNA),
         first=np.array([0]),
@@ -39,6 +40,15 @@ def test_genome_at_2kb():
     assert count[CENTROMERE] == 16
     assert count[TELOMERE] == 32
     assert count[RDNA] == 10
+
+
+def test_chromosome_12_is_cut_in_the_rdna():
+    genome = make_genome(2000)
+    cut = np.flatnonzero((np.diff(genome.chain) == 1)
+                         & (np.diff(genome.chromosome) == 0))
+    assert len(cut) == 1
+    assert genome.chromosome[cut[0]] == 11
+    assert (genome.bead_type[cut[0]:cut[0] + 2] == RDNA).all()
 
 
 def test_moves_do_not_break_bonds():

@@ -44,7 +44,7 @@ def test_all_frames_are_saved(nucleus, config):
 
 def test_chains_are_intact(nucleus):
     """Two consecutive beads are neighbours, or on the same site."""
-    same = nucleus["chromosome"][:-1] == nucleus["chromosome"][1:]
+    same = nucleus["chain"][:-1] == nucleus["chain"][1:]
     bonds = np.diff(nucleus["positions"], axis=1)[:, same]
     length = np.linalg.norm(bonds, axis=2) / nucleus["bead_nm"]
     assert (np.isclose(length, 0) | np.isclose(length, 1)).all()
@@ -52,7 +52,7 @@ def test_chains_are_intact(nucleus):
 
 def test_beads_do_not_overlap(nucleus):
     """At most 2 beads per site, and only if they are chain neighbours."""
-    chromosome = nucleus["chromosome"]
+    chain = nucleus["chain"]
     for xyz in nucleus["lattice"]:
         _, site, count = np.unique(
             xyz, axis=0, return_inverse=True, return_counts=True
@@ -63,7 +63,7 @@ def test_beads_do_not_overlap(nucleus):
         pairs = np.stack([order[:-1], order[1:]])
         a, b = pairs[:, site[pairs[0]] == site[pairs[1]]]
         assert (b - a == 1).all()
-        assert (chromosome[a] == chromosome[b]).all()
+        assert (chain[a] == chain[b]).all()
 
 
 def test_nothing_leaves_the_nucleus(nucleus):
@@ -118,7 +118,7 @@ def test_gsd_for_ovito(path, nucleus, tmp_path):
     with gsd.hoomd.open(out) as frames:
         assert len(frames) == len(nucleus["positions"])
         assert frames[-1].particles.N == n_beads + 1  # + the SPB
-        assert frames[-1].bonds.N == n_beads - 16
+        assert frames[-1].bonds.N == n_beads - 17  # 17 chains
         np.testing.assert_allclose(
             frames[-1].particles.position[:-1], nucleus["positions"][-1],
             rtol=1e-5,

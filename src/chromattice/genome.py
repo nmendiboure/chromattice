@@ -24,7 +24,10 @@ CHROMOSOMES = {
     "XVI": (948066, 555957),
 }
 
-# The real rDNA has ~150 copies; the reference genome keeps only 2 of them.
+# The real rDNA has ~150 copies (> 1 Mb); the reference genome keeps only 2.
+# Its real length keeps the two sides of chromosome XII apart. To get this
+# effect we cut the chromosome in the middle of the rDNA: 16 chromosomes,
+# but 17 chains. Both cut ends stay in the nucleolus (see rules.py).
 RDNA_CHROMOSOME = 11  # XII, counting from 0
 RDNA_START = 450_000
 RDNA_END = 470_000
@@ -38,6 +41,7 @@ TYPE_NAMES = ["dna", "centromere", "telomere", "rdna"]
 class Genome:
     # One value per bead
     chromosome: np.ndarray
+    chain: np.ndarray
     start_bp: np.ndarray
     bead_type: np.ndarray
     # One value per chromosome: bead numbers
@@ -61,8 +65,14 @@ def make_genome(bead_bp):
         & (start_bp < RDNA_END)
         & (start_bp + bead_bp > RDNA_START)
     )
+    rdna = np.flatnonzero(in_rdna)
+    cut = rdna[len(rdna) // 2]
+    chain = chromosome + (np.arange(len(chromosome)) >= cut)
+
     bead_type = np.where(in_rdna, RDNA, DNA)
     bead_type[centromere] = CENTROMERE
     bead_type[first] = bead_type[last] = TELOMERE
 
-    return Genome(chromosome, start_bp, bead_type, first, last, centromere)
+    return Genome(
+        chromosome, chain, start_bp, bead_type, first, last, centromere
+    )
