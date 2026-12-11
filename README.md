@@ -42,7 +42,17 @@ This uses the whole computer, about 45 minutes on a 14-core PC. Add
 `--workers 10` to run only 10 at a time. If you stop it (Ctrl+C), run the same
 command again: finished nuclei are kept.
 
-To look at it in [OVITO](https://www.ovito.org), make a `.gsd` file:
+Make the Hi-C map of these nuclei, then compare it with a real one:
+
+```bash
+chromattice hic data/g2m_2kb
+chromattice compare data/g2m_2kb real_map.mcool
+```
+
+The map is `data/g2m_2kb/hic.mcool`. The figures and the simulation /
+experiment ratios (1 = perfect) are in `data/g2m_2kb/compare/`.
+
+To look at a nucleus in [OVITO](https://www.ovito.org), make a `.gsd` file:
 
 ```bash
 chromattice export data/g2m_2kb/nucleus_0001.h5
@@ -61,6 +71,8 @@ In OVITO, add *Color coding* on *Charge* to get one color per chromosome.
 | `engine.py`                | the Monte-Carlo loop                     |
 | `simulate.py`              | one nucleus, or many in parallel         |
 | `files.py`                 | HDF5 and GSD files                       |
+| `hic.py`                   | the Hi-C map                             |
+| `compare.py`               | comparison with a real map, figures      |
 | `cli.py`                   | the `chromattice` command                |
 
 Run the tests with `pytest`.

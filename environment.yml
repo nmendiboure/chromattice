@@ -10,8 +10,10 @@ dependencies:
   - h5py>=3.16
   - pyyaml>=6.0
   - gsd>=5.0
+  - scipy>=1.16
+  - pandas>=3.0
   - matplotlib>=3.10
   - pytest>=9.0
   - pip
   - pip:
-      - -e .
+      - -e .  # also installs cooler, not available in conda for Python 3.14

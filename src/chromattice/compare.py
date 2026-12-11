@@ -1,0 +1,280 @@
+"""Compare the simulated Hi-C map with an experimental one.
+
+Everything is a ratio simulation / experiment. 1 = as many contacts as in
+real cells, 2 = twice too many, 0.5 = half of them are missing.
+"""
+
+from dataclasses import dataclass
+
+import cooler
+import matplotlib.pyplot as plt
+import numpy as np
+from matplotlib.colors import LinearSegmentedColormap, LogNorm
+
+from chromattice.genome import (
+    CHROMOSOMES, RDNA_CHROMOSOME, RDNA_END, RDNA_START,
+)
+
+NAMES = list(CHROMOSOMES)
+BANDS_KB = (10, 20, 40, 80, 160, 320, 640, 1500)
+SIDE_OF_RDNA = 100_000  # bp, to count the contacts across the rDNA
+
+# Colors
+EXP, SIM = "#257de0", "#f47230"
+GRID, INK = "#e4e4e4", "#191919"
+BLUES = LinearSegmentedColormap.from_list(
+    "blues", ["#ffffff", "#cce3fd", "#84b9f3", "#338ced", "#1b64be",
+              "#0e3d7e"])
+BLUE_RED = LinearSegmentedColormap.from_list(
+    "blue_red", ["#1757ac", "#257de0", "#efefef", "#ec4647", "#a82a2b"])
+for cmap in (BLUES, BLUE_RED):
+    cmap.set_bad("#efefef")
+
+
+@dataclass
+class Maps:
+    """The two balanced maps, and what we know about their bins."""
+    sim: np.ndarray
+    exp: np.ndarray
+    good: np.ndarray        # False = bin without data, ignored everywhere
+    chromosome: np.ndarray  # 0 to 15
+    start: np.ndarray       # bp
+    resolution: int
+
+
+def read_counts(path, resolution):
+    """Raw contacts between the 16 chromosomes, and their bins."""
+    map_ = cooler.Cooler(f"{path}::resolutions/{resolution}")
+    bins = map_.bins()[["chrom", "start"]][:]
+    bins = bins[bins.chrom.isin(map_.chromnames[:len(NAMES)])]
+    counts = map_.matrix(balance=False)[:len(bins), :len(bins)]
+    return counts, bins.astype({"chrom": str}).reset_index()
+
+
+def has_data(counts):
+    """Find the bins with enough contacts (repeated DNA has almost none)."""
+    total = counts.sum(axis=1) - np.diag(counts)
+    return total > np.median(total) / 4
+
+
+def balance(counts, good, n_rounds=200):
+    """ICE: rescale the bins until they all have the same total, 1.
+
+    In the experiment, some bins are easier to detect than others.
+    """
+    m = np.where(np.outer(good, good), counts, 0.0)
+    # Remove the contacts inside a bin and between two neighbouring bins.
+    # They are so many that they would hide everything else, and the
+    # experiment does not measure them well.
+    i, j = np.indices(m.shape, sparse=True)
+    m[np.abs(i - j) < 2] = 0
+    for _ in range(n_rounds):
+        total = np.where(good, m.sum(axis=1), 1)
+        m /= np.sqrt(np.outer(total, total))
+    return m
+
+
+def read_maps(sim_path, exp_path, resolution):
+    sim, bins = read_counts(sim_path, resolution)
+    exp, exp_bins = read_counts(exp_path, resolution)
+    # Keep the bins that exist in both maps (a short bin at the end of a
+    # chromosome may be missing in one of them)
+    bins = bins.merge(exp_bins, on=["chrom", "start"], suffixes=("", "_exp"))
+    if bins.chrom.nunique() < len(NAMES):
+        raise ValueError("Both maps need 16 chromosomes: chr1, chr2... chr16")
+    sim = sim[np.ix_(bins["index"], bins["index"])]
+    exp = exp[np.ix_(bins.index_exp, bins.index_exp)]
+    chromosome = bins.chrom.str.removeprefix("chr").astype(int).to_numpy() - 1
+    start = bins.start.to_numpy()
+
+    in_rdna = ((chromosome == RDNA_CHROMOSOME) & (start < RDNA_END)
+               & (start + resolution > RDNA_START))
+    good = has_data(sim) & has_data(exp) & ~in_rdna
+    return Maps(balance(sim, good), balance(exp, good), good, chromosome,
+                start, resolution)
+
+
+def find_ratios(maps):
+    """Ratio simulation / experiment for each kind of contact."""
+    i, j = np.triu_indices(len(maps.good), 1)
+    keep = maps.good[i] & maps.good[j]
+    i, j = i[keep], j[keep]
+    sim, exp = maps.sim[i, j], maps.exp[i, j]
+    cis = maps.chromosome[i] == maps.chromosome[j]  # same chromosome
+    kb = (maps.start[j] - maps.start[i]) / 1000
+
+    def ratio(chosen):
+        total = exp[chosen].sum()
+        return sim[chosen].sum() / total if total else np.nan
+
+    ratios = {}
+    for low, high in zip(BANDS_KB, BANDS_KB[1:]):
+        if low * 1000 >= 2 * maps.resolution:  # see balance()
+            ratios[f"{low} - {high} kb"] = ratio(
+                cis & (kb >= low) & (kb < high))
+    ratios["different chromosomes"] = ratio(~cis)
+
+    # Contacts between special bins
+    is_cen = np.zeros(len(maps.good), bool)
+    is_telo = is_cen.copy()
+    for c, (_, centromere) in enumerate(CHROMOSOMES.values()):
+        bins = np.flatnonzero((maps.chromosome == c) & maps.good)
+        is_telo[bins[[0, -1]]] = True
+        is_cen[(maps.chromosome == c) & (
+            maps.start == centromere // maps.resolution * maps.resolution
+        )] = True
+    ratios["between centromeres"] = ratio(~cis & is_cen[i] & is_cen[j])
+    ratios["between telomeres"] = ratio(~cis & is_telo[i] & is_telo[j])
+
+    on_12 = maps.chromosome == RDNA_CHROMOSOME
+    end = maps.start + maps.resolution
+    left = on_12 & (end <= RDNA_START) & (end > RDNA_START - SIDE_OF_RDNA)
+    right = on_12 & (maps.start >= RDNA_END) & (
+        maps.start < RDNA_END + SIDE_OF_RDNA)
+    ratios["across the rDNA"] = ratio(left[i] & right[j])
+
+    correlations = {
+        "same chromosome": np.corrcoef(sim[cis], exp[cis])[0, 1],
+        "different chromosomes": np.corrcoef(sim[~cis], exp[~cis])[0, 1],
+    }
+    return ratios, correlations
+
+
+def contacts_by_distance(m, maps):
+    """Mean contact at 2, 3, 4... bins of distance, on a chromosome."""
+    i, j = np.nonzero(
+        np.triu(np.outer(maps.good, maps.good), 1)
+        & (maps.chromosome[:, None] == maps.chromosome)
+    )
+    total = np.bincount(j - i, weights=m[i, j])
+    n_pairs = np.bincount(j - i)
+    return total[2:] / np.maximum(n_pairs[2:], 1)
+
+
+# Figures
+
+def set_style():
+    plt.rcParams.update({
+        "font.size": 8,
+        "axes.titlesize": 9,
+        "axes.linewidth": 0.6,
+        "axes.edgecolor": "#9c9c9c",
+        "axes.spines.top": False,
+        "axes.spines.right": False,
+        "text.color": INK,
+        "lines.linewidth": 1.5,
+        "pdf.fonttype": 42,  # text stays text in Illustrator
+        "savefig.bbox": "tight",
+        "savefig.dpi": 200,
+    })
+
+
+def save(figure, folder, name):
+    for extension in ("pdf", "png"):
+        figure.savefig(folder / f"{name}.{extension}")
+    plt.close(figure)
+
+
+def label_chromosomes(ax, maps):
+    first = np.searchsorted(maps.chromosome, range(len(NAMES) + 1))
+    middle = (first[1:] + first[:-1]) / 2 - 0.5
+    for x in first[1:-1] - 0.5:
+        ax.axhline(x, color=GRID, lw=0.4)
+        ax.axvline(x, color=GRID, lw=0.4)
+    ax.set_xticks(middle, NAMES, rotation=90, fontsize=6)
+    ax.set_yticks(middle, NAMES, fontsize=6)
+    ax.tick_params(length=0)
+    ax.spines[:].set_visible(False)
+
+
+def plot_maps(maps, folder):
+    figure, axes = plt.subplots(1, 2, figsize=(7.5, 3.8), layout="constrained")
+    exp = maps.exp[maps.exp > 0]
+    norm = LogNorm(*np.percentile(exp, [5, 99.5]), clip=True)
+    for ax, m, title in zip(axes, (maps.exp, maps.sim),
+                            ("Experiment", "Simulation")):
+        m = np.where(np.outer(maps.good, maps.good), m, np.nan)
+        # LogNorm cannot show 0: give it the lightest color
+        image = ax.imshow(np.maximum(m, norm.vmin), norm=norm, cmap=BLUES,
+                          interpolation="none")
+        ax.set_title(title)
+        label_chromosomes(ax, maps)
+    bar = figure.colorbar(image, ax=axes, shrink=0.7, extend="both")
+    bar.set_label("Contacts (balanced)")
+    bar.outline.set_visible(False)
+    save(figure, folder, "maps")
+
+
+def plot_distance(maps, folder):
+    exp = contacts_by_distance(maps.exp, maps)
+    sim = contacts_by_distance(maps.sim, maps)
+    kb = np.arange(2, len(exp) + 2) * maps.resolution / 1000
+    # Very far apart, only one or two chromosomes are long enough
+    show = (kb <= BANDS_KB[-1] * 2 / 3) & (exp > 0)
+
+    figure, (top, bottom) = plt.subplots(
+        2, 1, figsize=(4, 4.6), sharex=True, height_ratios=(2, 1),
+        layout="constrained",
+    )
+    top.loglog(kb[show], exp[show], color=EXP, label="Experiment")
+    top.loglog(kb[show], sim[show], color=SIM, label="Simulation")
+    top.set_ylabel("Contacts (balanced)")
+    top.legend(frameon=False)
+
+    bottom.axhline(1, color="#9c9c9c", lw=0.8)
+    bottom.semilogy(kb[show], sim[show] / exp[show], color=INK, base=2)
+    bottom.set_ylim(1 / 4, 4)
+    bottom.set_yticks([1 / 4, 1 / 2, 1, 2, 4], ["¼", "½", "1", "2", "4"])
+    bottom.set_ylabel("Simulation / experiment")
+    bottom.set_xlabel("Distance along the chromosome (kb)")
+    ticks = [t for t in (10, 20, 50, 100, 200, 500, 1000) if t >= kb[0]]
+    bottom.set_xticks(ticks, ticks)
+    bottom.minorticks_off()
+    for ax in (top, bottom):
+        ax.grid(color=GRID, lw=0.5)
+        ax.set_axisbelow(True)
+    save(figure, folder, "distance")
+
+
+def plot_chromosomes(maps, folder):
+    """Ratio for each pair of chromosomes."""
+    # in_chromosome[c, bin] = 1 if the bin is on chromosome c
+    in_chromosome = np.eye(len(NAMES))[maps.chromosome].T
+    sim, exp = (in_chromosome @ m @ in_chromosome.T
+                for m in (maps.sim, maps.exp))
+    ratio = np.divide(sim, exp, out=np.full_like(sim, np.nan), where=exp > 0)
+
+    figure, ax = plt.subplots(figsize=(4.6, 3.8), layout="constrained")
+    image = ax.imshow(ratio, norm=LogNorm(1 / 4, 4), cmap=BLUE_RED)
+    ax.set_xticks(range(len(NAMES)), NAMES, rotation=90)
+    ax.set_yticks(range(len(NAMES)), NAMES)
+    ax.tick_params(length=0)
+    ax.spines[:].set_visible(False)
+    ax.set_title("Contacts in each pair of chromosomes")
+    bar = figure.colorbar(image, shrink=0.8, extend="both")
+    bar.set_ticks([1 / 4, 1 / 2, 1, 2, 4], labels=["¼", "½", "1", "2", "4"])
+    bar.minorticks_off()
+    bar.set_label("Simulation / experiment")
+    bar.outline.set_visible(False)
+    save(figure, folder, "chromosomes")
+
+
+def compare(sim_path, exp_path, folder, resolution):
+    """Print the ratios, save them with the figures."""
+    maps = read_maps(sim_path, exp_path, resolution)
+    ratios, correlations = find_ratios(maps)
+
+    lines = ["Simulation / experiment (1 = perfect)"]
+    lines += [f"  {name:24s}{value:6.2f}" for name, value in ratios.items()]
+    lines += ["Correlation (1 = perfect)"]
+    lines += [f"  {name:24s}{value:6.2f}"
+              for name, value in correlations.items()]
+    text = "\n".join(lines)
+    print(text)
+
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "ratios.txt").write_text(text + "\n")
+    set_style()
+    plot_maps(maps, folder)
+    plot_distance(maps, folder)
+    plot_chromosomes(maps, folder)

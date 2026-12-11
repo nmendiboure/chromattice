@@ -44,6 +44,31 @@ def export(args):
     print(f"Saved in {output}")
 
 
+# hic and compare import their module only when used: pandas is slow to load
+
+def hic(args):
+    from chromattice.hic import make_hic
+
+    output = args.folder / "hic.mcool"
+    try:
+        make_hic(args.folder, output, args.contact_nm, args.workers)
+    except ValueError as error:
+        sys.exit(str(error))
+    print(f"Saved in {output}")
+
+
+def compare(args):
+    from chromattice.compare import compare
+
+    folder = args.folder / "compare"
+    try:
+        compare(args.folder / "hic.mcool", args.experiment, folder,
+                args.resolution)
+    except (OSError, ValueError, KeyError) as error:
+        sys.exit(str(error))
+    print(f"Figures saved in {folder}")
+
+
 def main():
     parser = argparse.ArgumentParser(prog="chromattice")
     commands = parser.add_subparsers(required=True)
@@ -69,6 +94,22 @@ def main():
     cmd = commands.add_parser("export", help="make a GSD file for OVITO")
     cmd.add_argument("file", type=Path, help="HDF5 file made by `run`")
     cmd.set_defaults(function=export)
+
+    cmd = commands.add_parser("hic", help="make the Hi-C map of the nuclei")
+    cmd.add_argument("folder", type=Path, help="where the nuclei are")
+    cmd.add_argument("--contact-nm", type=float, default=60,
+                     help="two beads closer than this are in contact "
+                     "(default: %(default)s nm)")
+    cmd.add_argument("--workers", type=int, default=os.process_cpu_count())
+    cmd.set_defaults(function=hic)
+
+    cmd = commands.add_parser("compare",
+                              help="compare this map with a real one")
+    cmd.add_argument("folder", type=Path, help="where the nuclei are")
+    cmd.add_argument("experiment", type=Path, help="real map, .mcool")
+    cmd.add_argument("--resolution", type=int, default=10_000,
+                     help="bin size (default: %(default)s bp)")
+    cmd.set_defaults(function=compare)
 
     args = parser.parse_args()
     args.function(args)
