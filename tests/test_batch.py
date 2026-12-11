@@ -1,0 +1,56 @@
+"""Check that nuclei simulated in parallel are right, and kept."""
+
+from pathlib import Path
+
+import h5py
+import pytest
+import yaml
+
+from chromattice.files import nucleus_path
+from chromattice.simulate import simulate, simulate_many
+
+CONFIG = Path(__file__).parents[1] / "configs" / "test.yaml"
+
+
+@pytest.fixture
+def config():
+    config = yaml.safe_load(CONFIG.read_text())
+    config["run"] = {"warmup_steps": 0, "frames": 2, "steps_per_frame": 100}
+    return config
+
+
+def positions(path):
+    with h5py.File(path) as file:
+        return file["positions"][:]
+
+
+def test_parallel_gives_the_same_nuclei(config, tmp_path):
+    assert simulate_many(config, 3, tmp_path, workers=2) == []
+    for seed in (1, 2, 3):
+        alone = tmp_path / "alone.h5"
+        simulate(config, seed, alone, verbose=False)
+        together = nucleus_path(tmp_path, seed)
+        assert (positions(alone) == positions(together)).all()
+
+
+def test_finished_nuclei_are_kept(config, tmp_path):
+    simulate_many(config, 1, tmp_path, workers=1)
+    first = nucleus_path(tmp_path, 1)
+    date = first.stat().st_mtime_ns
+    simulate_many(config, 2, tmp_path, workers=1)
+    assert first.stat().st_mtime_ns == date
+    assert nucleus_path(tmp_path, 2).exists()
+
+
+def test_settings_are_never_mixed(config, tmp_path):
+    simulate_many(config, 1, tmp_path, workers=1)
+    config["nucleus"]["density"] = 0.05
+    with pytest.raises(ValueError, match="other settings"):
+        simulate_many(config, 2, tmp_path, workers=1)
+
+
+def test_one_failure_does_not_stop_the_others(config, tmp_path):
+    # A folder in the way: nucleus 1 cannot write its file
+    nucleus_path(tmp_path, 1).with_suffix(".part").mkdir()
+    assert simulate_many(config, 2, tmp_path, workers=1) == [1]
+    assert nucleus_path(tmp_path, 2).exists()

@@ -1,18 +1,19 @@
-"""Simulate one nucleus, from the settings to the result file."""
+"""Simulate nuclei, from the settings to the result files."""
 
 import time
+from concurrent.futures import ProcessPoolExecutor, as_completed
 
 import numpy as np
 
 from chromattice import engine, rules
-from chromattice.files import create_h5
+from chromattice.files import create_h5, nucleus_path, read_config
 from chromattice.genome import DNA, make_genome
 from chromattice.lattice import Lattice, bending_energies
 from chromattice.start import place_chromosomes
 
 
-def simulate(config, seed, output):
-    """Same config + same seed = same nucleus."""
+def simulate(config, seed, output, verbose=True):
+    """Simulate one nucleus. Same config + same seed = same nucleus."""
     rng = np.random.default_rng(seed)
 
     genome = make_genome(config["bead_bp"])
@@ -35,7 +36,8 @@ def simulate(config, seed, output):
     n_frames = run["frames"]
     n_warmup = run["warmup_steps"] // steps
     n_total = n_warmup + n_frames
-    print(f"Nucleus {seed}: {len(sites)} beads of {bead_nm:.1f} nm")
+    if verbose:
+        print(f"Nucleus {seed}: {len(sites)} beads of {bead_nm:.1f} nm")
 
     # Write under a temporary name: a file with its final name is complete
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -48,8 +50,48 @@ def simulate(config, seed, output):
             accepted = engine.run_steps(steps, nucleus, rng)
             if k >= n_warmup:
                 file["positions"][k - n_warmup] = lattice.xyz[nucleus.site]
-            if (k + 1) % max(n_total // 10, 1) == 0:
+            if verbose and (k + 1) % max(n_total // 10, 1) == 0:
                 speed = (k + 1) * steps / (time.perf_counter() - start)
                 print(f"  {(k + 1) / n_total:4.0%}  {speed:.0f} steps/s  "
                       f"{accepted:.0%} of moves accepted", flush=True)
     unfinished.rename(output)
+
+
+def simulate_many(config, n_nuclei, folder, workers):
+    """Simulate nuclei 1 to n_nuclei in parallel. Return the failed ones.
+
+    Nuclei do not depend on each other, so each one gets its own process.
+    Those already in the folder are kept: to resume, just run it again.
+    """
+    todo = {}
+    for seed in range(1, n_nuclei + 1):
+        path = nucleus_path(folder, seed)
+        if not path.exists():
+            todo[seed] = path
+        elif read_config(path) != config:
+            # Never mix nuclei simulated with different settings
+            raise ValueError(f"{path} was made with other settings: "
+                             "delete it or use another folder")
+    print(f"{n_nuclei - len(todo)} nuclei already done, "
+          f"{len(todo)} to simulate, {workers} at a time", flush=True)
+
+    failed = []
+    start = time.perf_counter()
+    with ProcessPoolExecutor(workers) as pool:
+        jobs = {
+            pool.submit(simulate, config, seed, path, verbose=False): seed
+            for seed, path in todo.items()
+        }
+        try:
+            for done, job in enumerate(as_completed(jobs), 1):
+                seed, error = jobs[job], job.exception()
+                minutes = (time.perf_counter() - start) / 60
+                print(f"  {done}/{len(todo)}  nucleus {seed}: "
+                      f"{error or 'done'}  ({minutes:.1f} min)", flush=True)
+                if error:
+                    failed.append(seed)
+        except KeyboardInterrupt:
+            # Ctrl+C: without this, the pool would finish all the nuclei
+            pool.terminate_workers()
+            raise
+    return failed

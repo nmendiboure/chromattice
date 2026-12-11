@@ -32,6 +32,16 @@ chromattice run configs/g2m_2kb.yaml --seed 1
 The result is `data/g2m_2kb/nucleus_0001.h5`. Another seed gives another
 nucleus. The settings are explained in the YAML file.
 
+Simulate 100 nuclei, several at a time:
+
+```bash
+chromattice batch configs/g2m_2kb.yaml --nuclei 100
+```
+
+This uses the whole computer, about 45 minutes on a 14-core PC. Add
+`--workers 10` to run only 10 at a time. If you stop it (Ctrl+C), run the same
+command again: finished nuclei are kept.
+
 To look at it in [OVITO](https://www.ovito.org), make a `.gsd` file:
 
 ```bash
@@ -49,7 +59,7 @@ In OVITO, add *Color coding* on *Charge* to get one color per chromosome.
 | `rules.py`                 | nucleus, nucleolus, SPB, telomeres       |
 | `start.py`                 | starting position                        |
 | `engine.py`                | the Monte-Carlo loop                     |
-| `simulate.py`              | one simulation, from start to end        |
+| `simulate.py`              | one nucleus, or many in parallel         |
 | `files.py`                 | HDF5 and GSD files                       |
 | `cli.py`                   | the `chromattice` command                |
 
