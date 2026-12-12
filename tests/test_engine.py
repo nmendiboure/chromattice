@@ -1,6 +1,7 @@
 """Check the building blocks: genome, moves, Monte-Carlo engine."""
 
 import numpy as np
+import pytest
 
 from chromattice import engine
 from chromattice.genome import CENTROMERE, DNA, RDNA, TELOMERE, Genome
@@ -10,14 +11,18 @@ from chromattice.lattice import (
 )
 
 
-def small_nucleus(n_beads, stiffness, loops=()):
-    """One short chain, alone in a big empty nucleus."""
+def small_nucleus(n_beads, stiffness, loops=(), telomere_mobility=1,
+                  subtelomere_beads=0):
+    """One short chain, alone in a big empty nucleus. Its ends are
+    telomeres, but here they feel nothing special."""
     lattice = Lattice(radius=15)
+    bead_type = np.full(n_beads, DNA)
+    bead_type[[0, -1]] = TELOMERE
     genome = Genome(
         chromosome=np.zeros(n_beads, int),
         chain=np.zeros(n_beads, int),
         start_bp=np.arange(n_beads),
-        bead_type=np.full(n_beads, DNA),
+        bead_type=bead_type,
         first=np.array([0]),
         last=np.array([n_beads - 1]),
         centromere=np.array([0]),
@@ -29,6 +34,8 @@ def small_nucleus(n_beads, stiffness, loops=()):
     nucleus = engine.make_nucleus(
         sites, genome, lattice, site_energy, bending_energies(stiffness),
         telomere_attraction=0, loops=loops,
+        telomere_mobility=telomere_mobility,
+        subtelomere_beads=subtelomere_beads,
     )
     return nucleus, lattice
 
@@ -59,10 +66,12 @@ def test_moves_do_not_break_bonds():
             assert (total == BONDS[before] + BONDS[after]).all()
 
 
-def test_engine_follows_boltzmann():
+@pytest.mark.parametrize("telomere_mobility", [1, 0.3])
+def test_engine_follows_boltzmann(telomere_mobility):
     """A chain of 3 beads is small enough to know the exact answer.
 
     Each pair of bonds must appear with a probability ~ exp(-energy).
+    Slower telomeres must not change it.
     """
     stiffness = 1.84
     energy = bending_energies(stiffness)[:N_BONDS, :N_BONDS]
@@ -71,7 +80,8 @@ def test_engine_follows_boltzmann():
     expected[(total == 0).all(axis=2)] = 0  # beads 1 and 3 would overlap
     expected /= expected.sum()
 
-    nucleus, _ = small_nucleus(3, stiffness)
+    nucleus, _ = small_nucleus(3, stiffness,
+                               telomere_mobility=telomere_mobility)
     rng = np.random.default_rng(0)
     n_samples = 200_000
     observed = np.zeros_like(expected)
@@ -97,3 +107,16 @@ def test_loop_brings_two_beads_together():
                 nucleus.site[0], nucleus.site[39], nucleus.site_xyz))
         distance[len(loops)] = np.mean(d)
     assert distance[1] < 2 < 4 < distance[0]
+
+
+@pytest.mark.parametrize("subtelomere_beads", [0, 2])
+def test_still_chromosome_ends_never_move(subtelomere_beads):
+    nucleus, _ = small_nucleus(12, 1.84, telomere_mobility=0,
+                               subtelomere_beads=subtelomere_beads)
+    n = subtelomere_beads + 1
+    still = np.r_[:n, 12 - n:12]
+    middle = np.r_[n:12 - n]
+    before = nucleus.site.copy()
+    engine.run_steps(1000, nucleus, np.random.default_rng(0))
+    assert (nucleus.site[still] == before[still]).all()
+    assert (nucleus.site[middle] != before[middle]).any()

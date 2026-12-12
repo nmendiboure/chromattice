@@ -69,6 +69,18 @@ def compare(args):
     print(f"Figures saved in {folder}")
 
 
+def msd(args):
+    from chromattice.msd import measure_msd
+
+    output = args.folder / "msd"
+    try:
+        measure_msd(args.folder, output, args.nuclei, args.steps, args.every,
+                    args.workers)
+    except ValueError as error:
+        sys.exit(str(error))
+    print(f"Saved in {output}")
+
+
 def main():
     parser = argparse.ArgumentParser(prog="chromattice")
     commands = parser.add_subparsers(required=True)
@@ -110,6 +122,18 @@ def main():
     cmd.add_argument("--resolution", type=int, default=10_000,
                      help="bin size (default: %(default)s bp)")
     cmd.set_defaults(function=compare)
+
+    cmd = commands.add_parser(
+        "msd", help="measure how long one step lasts, in seconds")
+    cmd.add_argument("folder", type=Path, help="where the nuclei are")
+    cmd.add_argument("--nuclei", type=int, default=40,
+                     help="how many to restart (default: %(default)s)")
+    cmd.add_argument("--steps", type=int, default=1_000_000,
+                     help="length of each restart (default: %(default)s)")
+    cmd.add_argument("--every", type=int, default=50,
+                     help="steps between two frames (default: %(default)s)")
+    cmd.add_argument("--workers", type=int, default=os.process_cpu_count())
+    cmd.set_defaults(function=msd)
 
     args = parser.parse_args()
     args.function(args)

@@ -22,12 +22,10 @@ SIDE_OF_RDNA = 100_000  # bp, to count the contacts across the rDNA
 # Colors
 EXP, SIM = "#257de0", "#f47230"
 GRID, INK = "#e4e4e4", "#191919"
-BLUES = LinearSegmentedColormap.from_list(
-    "blues", ["#ffffff", "#cce3fd", "#84b9f3", "#338ced", "#1b64be",
-              "#0e3d7e"])
+HIC = plt.colormaps["YlOrBr"].copy()  # light yellow = few contacts
 BLUE_RED = LinearSegmentedColormap.from_list(
     "blue_red", ["#1757ac", "#257de0", "#efefef", "#ec4647", "#a82a2b"])
-for cmap in (BLUES, BLUE_RED):
+for cmap in (HIC, BLUE_RED):
     cmap.set_bad("#efefef")
 
 
@@ -195,7 +193,7 @@ def plot_maps(maps, folder):
                             ("Experiment", "Simulation")):
         m = np.where(np.outer(maps.good, maps.good), m, np.nan)
         # LogNorm cannot show 0: give it the lightest color
-        image = ax.imshow(np.maximum(m, norm.vmin), norm=norm, cmap=BLUES,
+        image = ax.imshow(np.maximum(m, norm.vmin), norm=norm, cmap=HIC,
                           interpolation="none")
         ax.set_title(title)
         label_chromosomes(ax, maps)

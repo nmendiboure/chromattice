@@ -19,6 +19,7 @@ class Nucleus(NamedTuple):
     occupancy: np.ndarray      # number of beads on each site
     bead_type: np.ndarray
     partner: np.ndarray        # other end of the cohesin loop, -1 if none
+    mobility: np.ndarray       # share of the moves a bead may try, 0 to 1
     telomeres: np.ndarray
     site_energy: np.ndarray    # see rules.py
     bending: np.ndarray        # see lattice.py
@@ -29,7 +30,8 @@ class Nucleus(NamedTuple):
 
 
 def make_nucleus(sites, genome, lattice, site_energy, bending,
-                 telomere_attraction, loops=(), loop_spring=5):
+                 telomere_attraction, loops=(), loop_spring=5,
+                 telomere_mobility=1, subtelomere_beads=0):
     site = np.array(sites, np.int32)
 
     # CHAIN_END between two chains, and twice at the very end so that
@@ -47,12 +49,22 @@ def make_nucleus(sites, genome, lattice, site_energy, bending,
     for a, b in loops:
         partner[a], partner[b] = b, a
 
+    # Chromosome ends are tied to big anchors of the nuclear envelope: they
+    # move less often. Same rate both ways, so the average shape does not
+    # change, only the speed.
+    bead = np.arange(len(site))
+    chromosome = genome.chromosome
+    to_end = np.minimum(bead - genome.first[chromosome],
+                        genome.last[chromosome] - bead)
+    mobility = np.where(to_end <= subtelomere_beads, telomere_mobility, 1.0)
+
     return Nucleus(
         site=site,
         bond=bond,
         occupancy=occupancy,
         bead_type=genome.bead_type.astype(np.int8),
         partner=partner,
+        mobility=mobility,
         telomeres=np.flatnonzero(genome.bead_type == TELOMERE),
         site_energy=site_energy,
         bending=bending,
@@ -102,8 +114,8 @@ def run_steps(n_steps, nucleus, rng):
 
     Returns the share of tries that were accepted.
     """
-    (site, bond, occupancy, bead_type, partner, _, site_energy, bending,
-     bond_step, _, _, _) = nucleus
+    (site, bond, occupancy, bead_type, partner, mobility, _, site_energy,
+     bending, bond_step, _, _, _) = nucleus
     n_beads = len(site)
     accepted = 0
 
@@ -113,6 +125,8 @@ def run_steps(n_steps, nucleus, rng):
         x = rng.random() * n_beads
         i = int(x)
         x -= i
+        if mobility[i] < 1 and rng.random() >= mobility[i]:
+            continue
 
         before, after = bond[i], bond[i + 1]
         option = int(x * N_MOVES[before, after])

@@ -13,27 +13,38 @@ from chromattice.loops import draw_loops
 from chromattice.start import place_chromosomes
 
 
-def simulate(config, seed, output, verbose=True):
-    """Simulate one nucleus. Same config + same seed = same nucleus."""
-    rng = np.random.default_rng(seed)
-
+def make_world(config):
+    """Genome, grid and rules: all that the settings fix."""
     genome = make_genome(config["bead_bp"])
     bead_nm = rules.bead_size_nm(config, len(genome.chromosome))
     lattice = Lattice(config["nucleus"]["radius_nm"] / bead_nm)
     geometry = rules.make_geometry(config, lattice, bead_nm)
     site_energy = rules.make_site_energy(config, lattice, geometry)
+    return genome, lattice, geometry, site_energy
 
-    allowed = np.isfinite(site_energy[DNA])
-    sites = place_chromosomes(genome, lattice, allowed, rng)
 
-    loops = draw_loops(genome, config["bead_bp"], config["loops"], rng)
-
-    nucleus = engine.make_nucleus(
+def make_engine(config, genome, lattice, site_energy, sites, loops):
+    return engine.make_nucleus(
         sites, genome, lattice, site_energy,
         bending_energies(config["chromatin"]["stiffness_kt"]),
         config["telomeres"]["attraction_kt"], loops,
         config["loops"]["spring_kt"],
+        config["telomeres"].get("mobility", 1),
+        round(config["telomeres"].get("slow_kb", 0) * 1000
+              / config["bead_bp"]),
     )
+
+
+def simulate(config, seed, output, verbose=True):
+    """Simulate one nucleus. Same config + same seed = same nucleus."""
+    rng = np.random.default_rng(seed)
+    genome, lattice, geometry, site_energy = make_world(config)
+    bead_nm = geometry.bead_nm
+
+    allowed = np.isfinite(site_energy[DNA])
+    sites = place_chromosomes(genome, lattice, allowed, rng)
+    loops = draw_loops(genome, config["bead_bp"], config["loops"], rng)
+    nucleus = make_engine(config, genome, lattice, site_energy, sites, loops)
 
     run = config["run"]
     steps = run["steps_per_frame"]

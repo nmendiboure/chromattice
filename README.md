@@ -52,6 +52,16 @@ chromattice compare data/g2m_2kb real_map.mcool
 The map is `data/g2m_2kb/hic.mcool`. The figures and the simulation /
 experiment ratios (1 = perfect) are in `data/g2m_2kb/compare/`.
 
+Measure how long one step lasts, in seconds, from the motion of 4 loci of
+chromosome IV measured in live cells (Herbert et al. 2017):
+
+```bash
+chromattice msd data/g2m_2kb
+```
+
+The nuclei are restarted for a short time with many frames (about 10
+minutes). The result and the figure are in `data/g2m_2kb/msd/`.
+
 To look at a nucleus in [OVITO](https://www.ovito.org), make a `.gsd` file:
 
 ```bash
@@ -93,6 +103,8 @@ In OVITO, add *Color coding* on *Charge* to get one color per chromosome.
 | `files.py`                 | HDF5 and GSD files                       |
 | `hic.py`                   | the Hi-C map                             |
 | `compare.py`               | comparison with a real map, figures      |
+| `msd.py`                   | locus motion, duration of one step       |
+| `herbert2017_msd.tsv`      | locus motion in live cells               |
 | `cli.py`                   | the `chromattice` command                |
 
 Run the tests with `pytest`.

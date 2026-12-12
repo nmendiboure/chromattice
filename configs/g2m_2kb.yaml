@@ -34,6 +34,8 @@ telomeres:
   tolerance_nm: 50
   spring_kt: 5
   attraction_kt: 1.15       # between two telomeres closer than 60 nm
+  mobility: 0.1             # chromosome ends drag an anchor of the
+  slow_kb: 40               # envelope: their last 40 kb move 10x less
 
 # 1 step = each bead tries to move once, on average
 run:
