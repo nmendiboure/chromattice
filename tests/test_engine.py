@@ -120,3 +120,52 @@ def test_still_chromosome_ends_never_move(subtelomere_beads):
     engine.run_steps(1000, nucleus, np.random.default_rng(0))
     assert (nucleus.site[still] == before[still]).all()
     assert (nucleus.site[middle] != before[middle]).any()
+
+
+def far_beads_share_a_site(nucleus):
+    """True if two beads that do not follow each other share a site."""
+    order = np.argsort(nucleus.site, kind="stable")
+    same = np.diff(nucleus.site[order]) == 0
+    return bool(np.any(same & (np.diff(order) != 1)))
+
+
+def test_chains_cross_only_when_allowed():
+    nucleus, _ = small_nucleus(40, 1.84)
+    rng = np.random.default_rng(0)
+    engine.run_steps(2000, nucleus, rng)
+    assert not far_beads_share_a_site(nucleus)
+
+    crossed = False
+    for _ in range(200):
+        engine.run_steps(10, nucleus, rng, overlap_kt=0.0)
+        crossed |= far_beads_share_a_site(nucleus)
+    assert crossed
+
+    # Forbidden again: the overlaps disappear and never come back
+    engine.run_steps(5000, nucleus, rng)
+    for _ in range(100):
+        engine.run_steps(10, nucleus, rng)
+        assert not far_beads_share_a_site(nucleus)
+    assert (np.bincount(nucleus.site, minlength=len(nucleus.occupancy))
+            == nucleus.occupancy).all()
+
+
+def test_loosen_telomeres():
+    nucleus, _ = small_nucleus(10, 1.84, telomere_mobility=0.1,
+                               subtelomere_beads=2)
+    nucleus.site_energy[TELOMERE] += 3  # a pull on the telomeres
+    nucleus = nucleus._replace(telomere_attraction=2.0)
+
+    loose = engine.loosen_telomeres(nucleus, 0.25)
+    finite = np.isfinite(nucleus.site_energy[TELOMERE])
+    assert np.allclose(loose.site_energy[TELOMERE][finite], 0.75)
+    assert np.isinf(loose.site_energy[TELOMERE][~finite]).all()
+    assert (loose.site_energy[DNA] == nucleus.site_energy[DNA]).all()
+    assert loose.telomere_attraction == 0.5
+    assert (loose.mobility == 1).all() and nucleus.mobility.min() == 0.1
+
+    # Same beads: moves made with the loose nucleus are seen by the other
+    engine.run_steps(100, loose, np.random.default_rng(0))
+    assert loose.site is nucleus.site
+    # Fully loose: forbidden sites stay forbidden (0 * inf would be nan)
+    assert not np.isnan(engine.loosen_telomeres(nucleus, 0).site_energy).any()

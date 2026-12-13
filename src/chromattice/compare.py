@@ -22,11 +22,11 @@ SIDE_OF_RDNA = 100_000  # bp, to count the contacts across the rDNA
 # Colors
 EXP, SIM = "#257de0", "#f47230"
 GRID, INK = "#e4e4e4", "#191919"
-HIC = plt.colormaps["YlOrBr"].copy()  # light yellow = few contacts
+# Empty bins (bad = NaN) are light grey
+HIC = plt.colormaps["YlOrBr"].with_extremes(bad="#efefef")  # yellow = few
 BLUE_RED = LinearSegmentedColormap.from_list(
-    "blue_red", ["#1757ac", "#257de0", "#efefef", "#ec4647", "#a82a2b"])
-for cmap in (HIC, BLUE_RED):
-    cmap.set_bad("#efefef")
+    "blue_red", ["#1757ac", "#257de0", "#efefef", "#ec4647", "#a82a2b"]
+).with_extremes(bad="#efefef")
 
 
 @dataclass

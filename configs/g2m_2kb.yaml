@@ -39,6 +39,8 @@ telomeres:
 
 # 1 step = each bead tries to move once, on average
 run:
-  warmup_steps: 1_000_000   # forget the starting position, nothing is saved
+  warmup_steps: 2_000_000   # forget the starting position, nothing is saved
+  loose_steps: 1_500_000    # first: telomeres free, so the arms can turn
+  retie_steps: 500_000      # then tied back to the wall little by little
   frames: 200               # positions saved to the file
   steps_per_frame: 5_000

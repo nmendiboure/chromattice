@@ -1,6 +1,6 @@
 """The Monte-Carlo engine: beads move at random, following the rules."""
 
-from math import exp, sqrt
+from math import exp, inf, isinf, sqrt
 from typing import NamedTuple
 
 import numpy as np
@@ -75,6 +75,23 @@ def make_nucleus(sites, genome, lattice, site_energy, bending,
     )
 
 
+def loosen_telomeres(nucleus, share):
+    """Same nucleus, its telomeres held at `share` of their strength (0-1).
+
+    Wall spring and attraction are scaled, the friction is removed. The
+    positions are shared with the original: a move here is a move there.
+    """
+    energy = nucleus.site_energy.copy()
+    row = energy[TELOMERE]
+    allowed = np.isfinite(row)
+    row[allowed] *= share
+    return nucleus._replace(
+        site_energy=energy,
+        telomere_attraction=share * nucleus.telomere_attraction,
+        mobility=np.ones_like(nucleus.mobility),
+    )
+
+
 @njit(inline="always")
 def distance(site_a, site_b, site_xyz):
     """Distance between two sites, in beads."""
@@ -109,9 +126,12 @@ def pair_energy(i, site_i, nucleus):
 
 
 @njit
-def run_steps(n_steps, nucleus, rng):
+def run_steps(n_steps, nucleus, rng, overlap_kt=inf):
     """Run n_steps. 1 step = N tries, N being the number of beads.
 
+    overlap_kt: cost of two beads of different chains (or far apart on the
+    same chain) on one site. Infinite = forbidden, the normal case; a finite
+    cost lets the chains cross each other, which only the warmup uses.
     Returns the share of tries that were accepted.
     """
     (site, bond, occupancy, bead_type, partner, mobility, _, site_energy,
@@ -144,12 +164,19 @@ def run_steps(n_steps, nucleus, rng):
         # One bead per site, except two neighbours of the same chain:
         # a bond equal to 0 means that bead i joins one of its neighbours.
         n_there = occupancy[new]
-        joins = new_before == 0 or new_after == 0
-        if n_there > 1 or (n_there == 1 and not joins):
-            continue
+        joins = (new_before == 0) + (new_after == 0)
+        crowd = 0  # beads that are not neighbours: new site minus old site
+        if isinf(overlap_kt):
+            if n_there > 1 or (n_there == 1 and joins == 0):
+                continue
+        else:
+            crowd = (n_there - joins) - (
+                occupancy[old] - 1 - (before == 0) - (after == 0))
 
         kind = bead_type[i]
         delta = site_energy[kind, new] - site_energy[kind, old]
+        if crowd != 0:
+            delta += overlap_kt * crowd
 
         # Moving bead i changes 3 angles: at beads i-1, i and i+1.
         # At a chain end the missing angles are worth 0.
