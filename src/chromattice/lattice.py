@@ -6,7 +6,7 @@ units two neighbours are sqrt(2) apart, so 1 bead = sqrt(2) lattice units.
 """
 
 from collections import defaultdict
-from itertools import product
+from itertools import permutations, product
 from math import ceil
 
 import numpy as np
@@ -50,6 +50,30 @@ def list_moves():
 
 
 MOVES, N_MOVES = list_moves()
+
+
+def list_symmetries():
+    """The 47 rotations and mirrors of a cube, besides doing nothing.
+
+    They swap the axes and flip their signs: the grid stays the same grid.
+    bond_map[g, b] = bond b once turned by symmetry g.
+    """
+    symmetries = []
+    for axes in permutations(range(3)):
+        for signs in product((1, -1), repeat=3):
+            matrix = np.eye(3, dtype=int)[list(axes)] * np.array(signs)[:, None]
+            if not (matrix == np.eye(3)).all():
+                symmetries.append(matrix)
+    symmetries = np.array(symmetries)
+
+    index = {tuple(b): k for k, b in enumerate(BONDS)}
+    bond_map = np.full((len(symmetries), N_BONDS + 1), CHAIN_END, np.int8)
+    for g, matrix in enumerate(symmetries):
+        bond_map[g, :N_BONDS] = [index[tuple(matrix @ b)] for b in BONDS]
+    return symmetries, bond_map
+
+
+SYMMETRIES, BOND_MAP = list_symmetries()
 
 
 def bending_energies(stiffness):

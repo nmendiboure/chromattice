@@ -12,12 +12,6 @@ from chromattice.lattice import Lattice, bending_energies
 from chromattice.loops import draw_loops
 from chromattice.start import place_chromosomes
 
-# Start of the warmup: chains may cross each other, as if a topoisomerase
-# let them through. The cost of an overlap rises from the first value to the
-# second (kT), then overlaps are forbidden again. The last value must beat
-# any gain from sharing a site (telomere attraction), or beads stay stuck.
-OVERLAP_KT = (0.5, 20)
-
 
 def make_world(config):
     """Genome, grid and rules: all that the settings fix."""
@@ -56,12 +50,11 @@ def simulate(config, seed, output, verbose=True):
     steps = run["steps_per_frame"]
     n_frames = run["frames"]
     n_warmup = run["warmup_steps"] // steps
-    n_crossing = run.get("crossing_steps", 0) // steps
     n_loose = run.get("loose_steps", 0) // steps
     n_retie = run.get("retie_steps", 0) // steps
-    if max(n_crossing, n_loose + n_retie) > n_warmup:
-        raise ValueError("crossing, loose and retie steps are parts of "
-                         "warmup_steps")
+    n_pivots = run.get("pivots_per_step", 0)
+    if n_loose + n_retie > n_warmup:
+        raise ValueError("loose and retie steps are parts of warmup_steps")
     n_total = n_warmup + n_frames
     if verbose:
         print(f"Nucleus {seed}: {len(sites)} beads of {bead_nm:.1f} nm, "
@@ -75,19 +68,20 @@ def simulate(config, seed, output, verbose=True):
         engine.run_steps(0, nucleus, rng)  # compile before timing
         start = time.perf_counter()
         for k in range(n_total):
-            overlap_kt = np.inf
-            if k < n_crossing:
-                # Geometric rise: most of the time is spent at a low cost
-                low, high = OVERLAP_KT
-                overlap_kt = low * (high / low) ** (k / max(n_crossing - 1, 1))
             # Telomeres let go at first, then tied back little by little:
             # held at the wall, the arms would keep their starting layout.
             current = nucleus
             if k < n_loose + n_retie:
                 share = max(k - n_loose, 0) / max(n_retie, 1)
                 current = engine.loosen_telomeres(nucleus, share)
-            accepted = engine.run_steps(steps, current, rng, overlap_kt)
-            if k >= n_warmup:
+            accepted = engine.run_steps(steps, current, rng)
+            if k < n_warmup:
+                # Turn whole chain ends at once: the arms forget their
+                # starting layout ~10x faster than bead by bead. They jump
+                # over other chains, as if a topoisomerase let them through:
+                # bead by bead, chains stay tangled for very long.
+                engine.pivot_moves(steps * n_pivots, current, rng)
+            else:
                 file["positions"][k - n_warmup] = lattice.xyz[nucleus.site]
             if verbose and (k + 1) % max(n_total // 10, 1) == 0:
                 speed = (k + 1) * steps / (time.perf_counter() - start)

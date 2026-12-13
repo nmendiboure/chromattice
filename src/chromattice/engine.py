@@ -7,7 +7,9 @@ import numpy as np
 from numba import njit
 
 from chromattice.genome import TELOMERE
-from chromattice.lattice import BEAD, CHAIN_END, MOVES, N_MOVES
+from chromattice.lattice import (
+    BEAD, BOND_MAP, CHAIN_END, MOVES, N_MOVES, SYMMETRIES,
+)
 
 TELOMERE_REACH = 1.6  # beads (60 nm at 2 kb)
 
@@ -126,12 +128,9 @@ def pair_energy(i, site_i, nucleus):
 
 
 @njit
-def run_steps(n_steps, nucleus, rng, overlap_kt=inf):
+def run_steps(n_steps, nucleus, rng):
     """Run n_steps. 1 step = N tries, N being the number of beads.
 
-    overlap_kt: cost of two beads of different chains (or far apart on the
-    same chain) on one site. Infinite = forbidden, the normal case; a finite
-    cost lets the chains cross each other, which only the warmup uses.
     Returns the share of tries that were accepted.
     """
     (site, bond, occupancy, bead_type, partner, mobility, _, site_energy,
@@ -164,19 +163,12 @@ def run_steps(n_steps, nucleus, rng, overlap_kt=inf):
         # One bead per site, except two neighbours of the same chain:
         # a bond equal to 0 means that bead i joins one of its neighbours.
         n_there = occupancy[new]
-        joins = (new_before == 0) + (new_after == 0)
-        crowd = 0  # beads that are not neighbours: new site minus old site
-        if isinf(overlap_kt):
-            if n_there > 1 or (n_there == 1 and joins == 0):
-                continue
-        else:
-            crowd = (n_there - joins) - (
-                occupancy[old] - 1 - (before == 0) - (after == 0))
+        joins = new_before == 0 or new_after == 0
+        if n_there > 1 or (n_there == 1 and not joins):
+            continue
 
         kind = bead_type[i]
         delta = site_energy[kind, new] - site_energy[kind, old]
-        if crowd != 0:
-            delta += overlap_kt * crowd
 
         # Moving bead i changes 3 angles: at beads i-1, i and i+1.
         # At a chain end the missing angles are worth 0.
@@ -202,3 +194,117 @@ def run_steps(n_steps, nucleus, rng, overlap_kt=inf):
         accepted += 1
 
     return accepted / max(n_steps * n_beads, 1)
+
+
+@njit
+def pivot_moves(n_tries, nucleus, rng):
+    """Turn the end of a chain as a whole, around one of its beads.
+
+    The end is turned or mirrored like a cube: it keeps its shape, only the
+    bend at the pivot changes. Much faster than bead by bead to turn the
+    arms, but not a real motion: only for the warmup.
+    Returns the share of tries that were accepted.
+    """
+    (site, bond, occupancy, bead_type, partner, _, _, site_energy,
+     bending, _, site_xyz, _, _) = nucleus
+    n_beads = len(site)
+    size = round(len(site_xyz) ** (1 / 3))
+    half = size // 2
+    old_site = site.copy()
+    new_site = site.copy()
+    accepted = 0
+
+    for _ in range(n_tries):
+        k = int(rng.random() * n_beads)  # the pivot, it does not move
+        g = int(rng.random() * len(SYMMETRIES))
+        # The moving end: from k + 1 to the chain end, or from the chain
+        # start to k - 1. Bonds a to b are turned; bond[k] links k-1 to k.
+        forward = rng.random() < 0.5
+        if forward:
+            if bond[k + 1] == CHAIN_END:
+                continue
+            first = last = k + 1
+            while bond[last + 1] != CHAIN_END:
+                last += 1
+            a, b = k + 1, last
+        else:
+            if bond[k] == CHAIN_END:
+                continue
+            first = k - 1
+            while bond[first] != CHAIN_END:
+                first -= 1
+            last = k - 1
+            a, b = first + 1, k
+
+        # New sites, and their cost
+        rotation = SYMMETRIES[g]
+        delta = 0.0
+        for i in range(first, last + 1):
+            index = 0
+            for axis in range(3):
+                x = 0
+                for c in range(3):
+                    x += rotation[axis, c] * (
+                        int(site_xyz[site[i], c]) - int(site_xyz[site[k], c]))
+                x += int(site_xyz[site[k], axis]) + half
+                if x < 0 or x >= size:
+                    index = -1
+                    break
+                index = index * size + x
+            if index < 0:
+                delta = inf
+                break
+            new_site[i] = index
+            delta += (site_energy[bead_type[i], index]
+                      - site_energy[bead_type[i], site[i]])
+            if isinf(delta):
+                break
+        if isinf(delta):
+            continue
+
+        # Only the angle at the pivot changes
+        before, after = bond[k], bond[k + 1]
+        if forward:
+            delta += bending[before, BOND_MAP[g, after]]
+        else:
+            delta += bending[BOND_MAP[g, before], after]
+        delta -= bending[before, after]
+
+        # New sites must be free. Two neighbours on one site (bond 0) stay
+        # together, that is allowed.
+        for i in range(first, last + 1):
+            occupancy[site[i]] -= 1
+        free = True
+        for i in range(first, last + 1):
+            to_pivot = bond[i] if forward else bond[i + 1]
+            if to_pivot != 0 and occupancy[new_site[i]] != 0:
+                free = False
+                break
+
+        if free:
+            # Loops and telomeres reaching beads that do not move
+            for i in range(first, last + 1):
+                if bead_type[i] == TELOMERE or partner[i] >= 0:
+                    delta -= pair_energy(i, site[i], nucleus)
+            for i in range(first, last + 1):
+                site[i] = new_site[i]
+            for i in range(first, last + 1):
+                if bead_type[i] == TELOMERE or partner[i] >= 0:
+                    delta += pair_energy(i, site[i], nucleus)
+            if delta > 0 and rng.random() >= exp(-delta):
+                free = False
+                for i in range(first, last + 1):
+                    site[i] = old_site[i]
+
+        if not free:
+            for i in range(first, last + 1):
+                occupancy[site[i]] += 1
+            continue
+        for i in range(first, last + 1):
+            occupancy[site[i]] += 1
+            old_site[i] = site[i]
+        for i in range(a, b + 1):
+            bond[i] = BOND_MAP[g, bond[i]]
+        accepted += 1
+
+    return accepted / max(n_tries, 1)

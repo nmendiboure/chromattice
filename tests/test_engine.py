@@ -30,7 +30,9 @@ def small_nucleus(n_beads, stiffness, loops=(), telomere_mobility=1,
     r = np.linalg.norm(lattice.xyz, axis=1)
     site_energy = np.where(r < lattice.half - 2, 0, np.inf)
     site_energy = np.tile(site_energy, (4, 1)).astype(np.float32)
-    sites = [lattice.site((i, i % 2, 0)) for i in range(n_beads)]
+    # Zigzag centered on the nucleus (x + y + z stays even)
+    shift = 2 * (n_beads // 4)
+    sites = [lattice.site((i - shift, i % 2, 0)) for i in range(n_beads)]
     nucleus = engine.make_nucleus(
         sites, genome, lattice, site_energy, bending_energies(stiffness),
         telomere_attraction=0, loops=loops,
@@ -129,27 +131,6 @@ def far_beads_share_a_site(nucleus):
     return bool(np.any(same & (np.diff(order) != 1)))
 
 
-def test_chains_cross_only_when_allowed():
-    nucleus, _ = small_nucleus(40, 1.84)
-    rng = np.random.default_rng(0)
-    engine.run_steps(2000, nucleus, rng)
-    assert not far_beads_share_a_site(nucleus)
-
-    crossed = False
-    for _ in range(200):
-        engine.run_steps(10, nucleus, rng, overlap_kt=0.0)
-        crossed |= far_beads_share_a_site(nucleus)
-    assert crossed
-
-    # Forbidden again: the overlaps disappear and never come back
-    engine.run_steps(5000, nucleus, rng)
-    for _ in range(100):
-        engine.run_steps(10, nucleus, rng)
-        assert not far_beads_share_a_site(nucleus)
-    assert (np.bincount(nucleus.site, minlength=len(nucleus.occupancy))
-            == nucleus.occupancy).all()
-
-
 def test_loosen_telomeres():
     nucleus, _ = small_nucleus(10, 1.84, telomere_mobility=0.1,
                                subtelomere_beads=2)
@@ -169,3 +150,42 @@ def test_loosen_telomeres():
     assert loose.site is nucleus.site
     # Fully loose: forbidden sites stay forbidden (0 * inf would be nan)
     assert not np.isnan(engine.loosen_telomeres(nucleus, 0).site_energy).any()
+
+
+def test_pivots_keep_the_chain_whole():
+    nucleus, lattice = small_nucleus(40, 1.84, loops=[(5, 30)])
+    rng = np.random.default_rng(0)
+    shares = []
+    for _ in range(200):
+        engine.run_steps(5, nucleus, rng)
+        shares.append(engine.pivot_moves(20, nucleus, rng))
+    steps = np.diff(nucleus.site)
+    assert (steps == lattice.bond_step[nucleus.bond[1:40]]).all()
+    assert (nucleus.occupancy
+            == np.bincount(nucleus.site, minlength=lattice.n_sites)).all()
+    assert not far_beads_share_a_site(nucleus)
+    assert 0.05 < np.mean(shares) < 0.95
+
+
+def test_pivots_follow_boltzmann():
+    """4 beads: each set of 3 bonds must appear ~ exp(-energy)."""
+    stiffness = 1.84
+    bend = bending_energies(stiffness)[:N_BONDS, :N_BONDS]
+    b1, b2, b3 = np.indices((N_BONDS,) * 3)
+    expected = np.exp(-bend[b1, b2] - bend[b2, b3])
+    p1, p2 = BONDS[b1], BONDS[b1] + BONDS[b2]
+    p3 = p2 + BONDS[b3]
+    overlap = ((p2 == 0).all(-1) | (p3 == p1).all(-1) | (p3 == 0).all(-1))
+    expected[overlap] = 0
+    expected /= expected.sum()
+
+    nucleus, _ = small_nucleus(4, stiffness)
+    rng = np.random.default_rng(1)
+    n_samples = 300_000
+    observed = np.zeros_like(expected)
+    for _ in range(n_samples):
+        engine.run_steps(1, nucleus, rng)
+        engine.pivot_moves(4, nucleus, rng)
+        observed[tuple(nucleus.bond[1:4])] += 1
+    observed /= n_samples
+    assert np.abs(observed - expected).max() < 0.001
