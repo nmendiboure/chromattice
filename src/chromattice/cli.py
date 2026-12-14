@@ -81,6 +81,34 @@ def msd(args):
     print(f"Saved in {output}")
 
 
+def scan(args):
+    from chromattice.scan import run_scan
+
+    folder = args.output or default_folder(args.config)
+    if not 0 <= args.shard < args.shards:
+        sys.exit("--shard goes from 0 to --shards - 1")
+    try:
+        failed = run_scan(args.config, folder, args.shard, args.shards,
+                          args.workers)
+    except KeyboardInterrupt:
+        sys.exit("\nStopped. Run the same command again to continue.")
+    except (ValueError, KeyError) as error:
+        sys.exit(str(error))
+    if failed:
+        sys.exit(f"Failed (point, nucleus): {failed}")
+    print(f"Saved in {folder}")
+
+
+def score(args):
+    from chromattice.scan import score_scan
+
+    try:
+        score_scan(args.folder, args.experiment, args.workers)
+    except (OSError, ValueError, KeyError) as error:
+        sys.exit(str(error))
+    print(f"Saved in {args.folder / 'scores.csv'}")
+
+
 def main():
     parser = argparse.ArgumentParser(prog="chromattice")
     commands = parser.add_subparsers(required=True)
@@ -134,6 +162,28 @@ def main():
                      help="steps between two frames (default: %(default)s)")
     cmd.add_argument("--workers", type=int, default=os.process_cpu_count())
     cmd.set_defaults(function=msd)
+
+    cmd = commands.add_parser(
+        "scan", help="try many settings, keep the contacts of each nucleus")
+    cmd.add_argument("config", type=Path,
+                     help="scan YAML, see configs/scan.yaml")
+    cmd.add_argument("--shard", type=int, default=0,
+                     help="part done by this computer, from 0 "
+                     "(default: %(default)s)")
+    cmd.add_argument("--shards", type=int, default=1,
+                     help="number of parts, one per computer "
+                     "(default: %(default)s)")
+    cmd.add_argument("--workers", type=int, default=os.process_cpu_count(),
+                     help="nuclei at the same time (default: %(default)s)")
+    cmd.add_argument("--output", type=Path, help="default: data/<config>/")
+    cmd.set_defaults(function=scan)
+
+    cmd = commands.add_parser(
+        "score", help="compare each point of a scan with a real map")
+    cmd.add_argument("folder", type=Path, help="folder made by `scan`")
+    cmd.add_argument("experiment", type=Path, help="real map, .mcool")
+    cmd.add_argument("--workers", type=int, default=os.process_cpu_count())
+    cmd.set_defaults(function=score)
 
     args = parser.parse_args()
     args.function(args)

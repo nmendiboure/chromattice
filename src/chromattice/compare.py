@@ -75,6 +75,10 @@ def balance(counts, good, n_rounds=200):
 def read_maps(sim_path, exp_path, resolution):
     sim, bins = read_counts(sim_path, resolution)
     exp, exp_bins = read_counts(exp_path, resolution)
+    return make_maps(sim, bins, exp, exp_bins, resolution)
+
+
+def make_maps(sim, bins, exp, exp_bins, resolution):
     # Keep the bins that exist in both maps (a short bin at the end of a
     # chromosome may be missing in one of them)
     bins = bins.merge(exp_bins, on=["chrom", "start"], suffixes=("", "_exp"))

@@ -1,0 +1,24 @@
+# Search for the best settings: `chromattice scan`, then `chromattice score`.
+# Point = one set of values for the settings below. All the points are
+# simulated with the same nuclei (seeds 1, 2, 3...).
+# 128 points x 40 nuclei = 5120 nuclei, ~600 core-hours:
+# about 3 hours on 6 nodes of 36 cores.
+
+base: g2m_2kb.yaml        # all the other settings (next to this file)
+seed: 2026                # fixes the points drawn
+points: 128               # best as a power of 2. Can be raised later (256):
+                          # the first 128 points stay the same
+nuclei: 40                # per point. Can be raised later too
+contact_nm: 60            # two beads closer than this are in contact
+resolution: 10_000        # bp, bins of the contact maps kept
+
+parameters:               # setting: [lowest, highest, scale]
+                          # log: each factor counts the same (1 to 2 as
+                          # much as 2 to 4), for values that span x2 or more
+  telomeres.attraction_kt: [0.6, 1.6, linear]
+  telomeres.tolerance_nm: [25, 150, log]
+  centromeres.spb_distance_nm: [280, 420, linear]
+  centromeres.tolerance_nm: [10, 100, log]
+  loops.cohesins_per_mb: [25, 70, log]
+  loops.active_sites: [0.6, 1.0, linear]
+  chromatin.stiffness_kt: [1.0, 3.0, log]

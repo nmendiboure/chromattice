@@ -1,0 +1,106 @@
+"""Check the search for the best settings."""
+
+from pathlib import Path
+
+import numpy as np
+import pytest
+import yaml
+
+from chromattice.hic import make_hic
+from chromattice.scan import (
+    contact_path, make_points, measure, point_config, run_scan, score_scan,
+)
+from chromattice.simulate import simulate_many
+
+CONFIG = Path(__file__).parents[1] / "configs" / "test.yaml"
+CONTACT_NM = 100
+
+
+@pytest.fixture
+def settings_path(tmp_path):
+    """A tiny scan: 4 points x 3 nuclei, very short runs."""
+    base = yaml.safe_load(CONFIG.read_text())
+    base["run"] = {"warmup_steps": 0, "frames": 2, "steps_per_frame": 100}
+    (tmp_path / "base.yaml").write_text(yaml.safe_dump(base))
+    settings = {
+        "base": "base.yaml", "seed": 1, "points": 4, "nuclei": 3,
+        "contact_nm": CONTACT_NM, "resolution": 10_000,
+        "parameters": {
+            "telomeres.attraction_kt": [0.5, 1.5, "linear"],
+            "loops.cohesins_per_mb": [10, 40, "log"],
+        },
+    }
+    path = tmp_path / "scan.yaml"
+    path.write_text(yaml.safe_dump(settings))
+    return path
+
+
+def test_points_cover_the_ranges():
+    settings = {"seed": 3, "points": 64, "parameters": {
+        "a": [1, 2, "linear"], "b": [10, 1000, "log"]}}
+    points = make_points(settings)
+    assert points.a.between(1, 2).all()
+    assert points.b.between(10, 1000).all()
+    # log: as many points below 100 as above
+    assert abs((points.b < 100).sum() - 32) <= 2
+    assert make_points(settings).equals(points)  # same seed, same points
+
+
+def test_more_points_keep_the_first_ones():
+    settings = {"seed": 3, "points": 8, "parameters": {"a": [1, 2, "log"]}}
+    first = make_points(settings)
+    settings["points"] = 16
+    assert make_points(settings).iloc[:8].equals(first)
+
+
+def test_point_config_changes_only_its_settings():
+    base = yaml.safe_load(CONFIG.read_text())
+    config = point_config(base, {"loops.spring_kt": 2})
+    assert config["loops"]["spring_kt"] == 2
+    assert base["loops"]["spring_kt"] != 2  # not touched
+    with pytest.raises(KeyError):
+        point_config(base, {"loops.spring": 2})
+
+
+def test_shards_share_the_work(settings_path, tmp_path):
+    folder = tmp_path / "out"
+    assert run_scan(settings_path, folder, 0, 2, workers=2) == []
+    done = sorted(folder.glob("point_*/*.npz"))
+    assert len(done) == 6
+    # Shard 0 does the first nuclei of all the points
+    assert {path.name for path in done} == {
+        "nucleus_0001.npz", "nucleus_0002.npz"}
+    date = done[0].stat().st_mtime_ns
+    assert run_scan(settings_path, folder, 1, 2, workers=2) == []
+    assert len(list(folder.glob("point_*/*.npz"))) == 12
+    assert done[0].stat().st_mtime_ns == date  # kept, not redone
+
+
+def test_settings_are_never_mixed(settings_path, tmp_path):
+    folder = tmp_path / "out"
+    run_scan(settings_path, folder, 0, 4, workers=1)
+    settings = yaml.safe_load(settings_path.read_text())
+    settings["seed"] = 2
+    settings_path.write_text(yaml.safe_dump(settings))
+    with pytest.raises(ValueError, match="another seed"):
+        run_scan(settings_path, folder, 0, 4, workers=1)
+
+
+def test_a_point_matches_its_own_map(settings_path, tmp_path):
+    """Simulated again with `batch`, a point gives the same contacts."""
+    folder = tmp_path / "out"
+    run_scan(settings_path, folder, 0, 1, workers=2)
+    settings = yaml.safe_load(settings_path.read_text())
+    base = yaml.safe_load((tmp_path / "base.yaml").read_text())
+    values = make_points(settings).iloc[2]
+    nuclei = tmp_path / "nuclei"
+    simulate_many(point_config(base, values), 3, nuclei, workers=2)
+    make_hic(nuclei, nuclei / "hic.mcool", CONTACT_NM, workers=2)
+
+    paths = [contact_path(folder, 2, seed) for seed in (1, 2, 3)]
+    ratios = measure(paths, str(nuclei / "hic.mcool"), 10_000)
+    values = np.array(list(ratios.values()))
+    np.testing.assert_allclose(values[np.isfinite(values)], 1)
+
+    score_scan(folder, nuclei / "hic.mcool", workers=2)
+    assert (folder / "scores.csv").exists()

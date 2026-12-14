@@ -70,6 +70,27 @@ chromattice export data/g2m_2kb/nucleus_0001.h5
 
 In OVITO, add *Color coding* on *Charge* to get one color per chromosome.
 
+## Search for the best settings
+
+`configs/scan.yaml` lists the settings to vary and their range. Each
+*point* is one set of values, drawn from a Sobol sequence (it covers the
+ranges more evenly than random draws). All the points are simulated with the
+same nuclei (seeds 1, 2, 3...), and only their contacts are kept:
+
+```bash
+chromattice scan configs/scan.yaml
+chromattice score data/scan real_map.mcool
+```
+
+`data/scan/scores.csv` gives the ratios of each point, best first. `gap` is
+the mean distance of the 10 ratios to 1 (0 = perfect, 0.1 = 10 % off);
+`gap_weighted` is the same where the noisy ratios count less.
+
+On a cluster, cut the scan in shards, one per computer: `--shards 4
+--shard 0` on the first one, `--shard 1` on the second... For CC-IN2P3, see
+`bash/in2p3/submit_scan.sh`. Points or nuclei can be added later: raise them
+in the YAML and run again in the same folder.
+
 ## Units
 
 - **kT**: the energy of thermal agitation, the unit of all energies.
@@ -104,6 +125,7 @@ In OVITO, add *Color coding* on *Charge* to get one color per chromosome.
 | `hic.py`                   | the Hi-C map                             |
 | `compare.py`               | comparison with a real map, figures      |
 | `msd.py`                   | locus motion, duration of one step       |
+| `scan.py`                  | search for the best settings             |
 | `herbert2017_msd.tsv`      | locus motion in live cells               |
 | `cli.py`                   | the `chromattice` command                |
 
