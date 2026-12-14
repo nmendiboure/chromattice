@@ -4,6 +4,10 @@
 
 The engine (`engine.py`, `run_steps`) repeats this:
 
+![One try: draw a bead, draw a jump, accept or refuse](../img/mc_move.svg)
+
+*Drawn on a flat slice of the grid (6 neighbours per site; 12 in 3D).*
+
 1. **Draw a bead** at random.
 2. **Draw a jump** among the ones that keep the chain connected: its two
    neighbours in the chain do not move, so the bead may only go where it
@@ -19,6 +23,8 @@ The engine (`engine.py`, `run_steps`) repeats this:
 average, each bead tries to move once.
 
 ## The Metropolis rule
+
+![Chance to accept a jump, against the energy change](../img/metropolis.svg)
 
 - ΔE ≤ 0 (the jump lowers the energy): **always accepted**.
 - ΔE > 0: accepted with probability **e^(−ΔE)**. Draw a number between 0
@@ -55,11 +61,14 @@ help much more than more frames.
 
 Bead by bead, a long arm turns very slowly. During the warmup only, the
 engine also tries **pivots** (`pivot_moves`): take a bead, and turn or
-mirror the whole end of the chain after it, like a cube is turned. The end
-keeps its shape; only the angle at the pivot changes. A pivot is accepted
-by the same Metropolis rule, so the final shapes follow the same law. It
-is not a real motion (a whole arm jumps through others), so it is switched
-off when positions are saved. See [equilibrium.md](equilibrium.md).
+mirror the whole end of the chain after it, like a cube is turned.
+
+![A pivot: the end of the chain turns around one bead](../img/pivot.svg)
+
+The end keeps its shape; only the angle at the pivot changes. Its new
+sites must be free, and the pivot is accepted by the same Metropolis rule,
+so the final shapes follow the same law. It is not a real motion (a whole
+arm jumps through others), so it is switched off when positions are saved. See [equilibrium.md](equilibrium.md).
 
 ## Speed
 

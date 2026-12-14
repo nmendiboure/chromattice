@@ -97,7 +97,8 @@ then `pack`. Steps in [docs/parallel.md](docs/parallel.md); how to read
 | `cli.py`                   | the `chromattice` command                     |
 | `pool.py`                  | several processes, or one for debugging       |
 
-Schemas are in `img/`. Run the tests with `pytest`.
+Schemas are in `img/` (SVG), with the script that draws them. Run the
+tests with `pytest`.
 
 `python -m chromattice` works like `chromattice` (handy in an IDE). PyCharm
 finds a ready-made run configuration for each command in `.run/`. With
