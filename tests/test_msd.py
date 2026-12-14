@@ -76,5 +76,5 @@ def test_measure_writes_the_results(folder):
     step_s = measure_msd(folder, output, n_nuclei=2, n_steps=4000, every=2,
                          workers=2)
     assert 0 < step_s < 1
-    for name in ("msd.tsv", "msd.png", "calibration.txt"):
+    for name in ("msd.tsv", "msd.pdf", "calibration.txt"):
         assert (output / name).exists()

@@ -107,7 +107,7 @@ def pack(args):
 
 
 def score(args):
-    from chromattice.scan import read_viewpoint, score_scan
+    from chromattice.score import read_viewpoint, score_scan
 
     try:
         viewpoint = args.viewpoint and read_viewpoint(args.viewpoint)
@@ -115,7 +115,7 @@ def score(args):
                    args.contact_nm, args.resolution, viewpoint)
     except (OSError, ValueError, KeyError) as error:
         sys.exit(str(error))
-    print(f"Saved in {args.input / 'scores.csv'}")
+    print(f"Saved in {args.input / 'score'}")
 
 
 def add_workers(cmd, what):
@@ -215,7 +215,8 @@ def main():
     cmd.set_defaults(function=pack)
 
     cmd = commands.add_parser(
-        "score", help="compare each point of a scan with a real map")
+        "score", help="compare each point of a scan with a real map and "
+        "predict better settings, in <scan>/score/ (see docs/scoring.md)")
     cmd.add_argument("-i", "--input", type=Path, required=True,
                      metavar="FOLDER", help="folder made by `scan`")
     cmd.add_argument("-e", "--experiment", type=Path, required=True,

@@ -1,7 +1,8 @@
 """Compare the simulated Hi-C map with an experimental one.
 
 Everything is a ratio simulation / experiment. 1 = as many contacts as in
-real cells, 2 = twice too many, 0.5 = half of them are missing.
+real cells, 2 = twice too many, 0.5 = half of them are missing. See
+docs/scoring.md.
 """
 
 from dataclasses import dataclass
@@ -73,9 +74,11 @@ def balance(counts, good, n_rounds=200):
     for _ in range(n_rounds):
         total = bias * (m @ bias)
         # Stop when all the totals are equal, to 1e-9 (often ~60 rounds)
-        if np.ptp(total[good]) < 1e-9 * total[good].mean():
+        kept = total[good & (total > 0)]
+        if np.ptp(kept) < 1e-9 * kept.mean():
             break
-        bias /= np.sqrt(np.where(good, total, 1))
+        # A bin left without contacts stays at 0
+        bias /= np.sqrt(np.where(good & (total > 0), total, 1))
     return m * np.outer(bias, bias)
 
 
@@ -207,8 +210,7 @@ def set_style():
 
 
 def save(figure, folder, name):
-    for extension in ("pdf", "png"):
-        figure.savefig(folder / f"{name}.{extension}")
+    figure.savefig(folder / f"{name}.pdf")
     plt.close(figure)
 
 
@@ -303,9 +305,13 @@ def compare(sim_path, exp_path, folder, resolution):
 
     lines = ["Simulation / experiment (1 = perfect)"]
     lines += [f"  {name:24s}{value:6.2f}" for name, value in ratios.items()]
-    lines += ["Correlation (1 = perfect)"]
+    lines += ["Correlation, Pearson (1 = perfect)"]
     lines += [f"  {name:24s}{value:6.2f}"
               for name, value in correlations.items()]
+    # Same gap as `chromattice score`: mean |log(ratio)|, 0.1 = 10 % off
+    with np.errstate(divide="ignore"):
+        gap = np.mean(np.abs(np.log(list(ratios.values()))))
+    lines += [f"Gap (0 = perfect, 0.1 = 10 % off){gap:15.3f}"]
     text = "\n".join(lines)
     print(text)
 

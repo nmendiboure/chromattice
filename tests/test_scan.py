@@ -9,9 +9,10 @@ import yaml
 
 from chromattice.hic import make_hic
 from chromattice.scan import (
-    make_points, measure, pack_scan, point_config, read_point, read_viewpoint,
-    run_scan, score_scan,
+    make_points, pack_scan, point_config, prepare_folder, read_settings,
+    run_scan,
 )
+from chromattice.score import measure, read_point, read_viewpoint, score_scan
 from chromattice.simulate import simulate_many
 
 CONFIG = Path(__file__).parents[1] / "configs" / "test.yaml"
@@ -20,7 +21,7 @@ CONTACT_NM = 100
 
 @pytest.fixture
 def settings_path(tmp_path):
-    """A tiny scan: 4 points x 3 nuclei, very short runs."""
+    """A tiny scan: base + 4 points, x 3 nuclei, very short runs."""
     base = yaml.safe_load(CONFIG.read_text())
     base["run"] = {"warmup_steps": 0, "frames": 2, "steps_per_frame": 100}
     (tmp_path / "base.yaml").write_text(yaml.safe_dump(base))
@@ -54,6 +55,16 @@ def test_more_points_keep_the_first_ones():
     assert make_points(settings).iloc[:8].equals(first)
 
 
+def test_point_0_is_the_base_config(settings_path, tmp_path):
+    settings = read_settings(settings_path)
+    points = prepare_folder(settings, tmp_path / "out")
+    assert list(points.index) == [0, 1, 2, 3, 4]
+    assert points.loc[0, "telomeres.attraction_kt"] == (
+        settings["base"]["telomeres"]["attraction_kt"])
+    assert points.loc[0, "loops.cohesins_per_mb"] == (
+        settings["base"]["loops"]["cohesins_per_mb"])
+
+
 def test_viewpoint_is_read_from_text():
     assert read_viewpoint("V:116167") == (4, 116_167)
     with pytest.raises(ValueError):
@@ -73,13 +84,13 @@ def test_shards_share_the_work(settings_path, tmp_path):
     folder = tmp_path / "out"
     assert run_scan(settings_path, folder, 0, 2, workers=2) == []
     done = sorted(folder.glob("point_*/*.h5"))
-    assert len(done) == 6
+    assert len(done) == 7  # 15 tasks: 7 + 8
     # Shard 0 does the first nuclei of all the points
     assert {path.name for path in done} == {
         "nucleus_0001.h5", "nucleus_0002.h5"}
     date = done[0].stat().st_mtime_ns
     assert run_scan(settings_path, folder, 1, 2, workers=2) == []
-    assert len(list(folder.glob("point_*/*.h5"))) == 12
+    assert len(list(folder.glob("point_*/*.h5"))) == 15
     assert done[0].stat().st_mtime_ns == date  # kept, not redone
 
 
@@ -93,7 +104,7 @@ def test_packed_nuclei_are_kept(settings_path, tmp_path):
                                   "point_0000/nucleus_0002.h5"]
     # The nuclei in the tars are not done again
     run_scan(settings_path, folder, 0, 1, workers=2)
-    assert len(list(folder.glob("point_*/*.h5"))) == 12 - 6
+    assert len(list(folder.glob("point_*/*.h5"))) == 15 - 7
     pack_scan(folder)
     with tarfile.open(folder / "point_0000.tar") as tar:
         assert len(tar.getnames()) == 3
@@ -115,7 +126,7 @@ def test_a_point_matches_its_own_map(settings_path, tmp_path):
     run_scan(settings_path, folder, 0, 1, workers=2)
     settings = yaml.safe_load(settings_path.read_text())
     base = yaml.safe_load((tmp_path / "base.yaml").read_text())
-    values = make_points(settings).iloc[2]
+    values = make_points(settings).loc[2]
     nuclei = tmp_path / "nuclei"
     simulate_many(point_config(base, values), 3, nuclei, workers=2)
     make_hic(nuclei, nuclei / "hic.mcool", CONTACT_NM, workers=2)
@@ -133,6 +144,9 @@ def test_a_point_matches_its_own_map(settings_path, tmp_path):
     values = np.array(list(ratios.values()))
     np.testing.assert_allclose(values[np.isfinite(values)], 1)
 
-    score_scan(folder, nuclei / "hic.mcool", workers=2,
-               contact_nm=CONTACT_NM, viewpoint=(4, 116_167))
-    assert (folder / "scores.csv").exists()
+    table = score_scan(folder, nuclei / "hic.mcool", workers=2,
+                       contact_nm=CONTACT_NM, viewpoint=(4, 116_167))
+    assert len(table) == 5
+    for name in ("scores.csv", "noise.csv", "summary.txt",
+                 "best_scanned.yaml", "ratios.pdf", "settings.pdf"):
+        assert (folder / "score" / name).exists()

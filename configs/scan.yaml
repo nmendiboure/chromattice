@@ -1,19 +1,20 @@
 # Search for the best settings: `chromattice scan`, then `chromattice score`.
 # Each point is one set of values, simulated with the same nuclei.
+# Point 0 is the base config itself, the other points are drawn.
 
 base: g2m_2kb.yaml        # config giving all the other settings
-seed: 2026                # fixes the points drawn
-points: 256               # number of sets of values, best a power of 2
-nuclei: 40                # nuclei per point
+seed: 2                   # fixes the points drawn
+points: 256               # number of points drawn, best a power of 2
+nuclei: 60                # nuclei per point
 
 parameters:               # setting: [lowest, highest, linear or log]
-  telomeres.attraction_kt: [0.6, 1.6, linear]
-  telomeres.tolerance_nm: [25, 100, log]
-  centromeres.spb_distance_nm: [280, 420, linear]
-  centromeres.tolerance_nm: [10, 60, log]
-  loops.cohesins_per_mb: [25, 70, log]
-  loops.active_sites: [0.8, 1.0, linear]
-  chromatin.stiffness_kt: [1.0, 3.0, log]
-  loops.spring_kt: [2, 20, log]
-  telomeres.spring_kt: [1, 10, log]
-  nucleus.density: [0.03, 0.06, linear]
+  telomeres.attraction_kt: [0.7, 1.4, linear]
+  telomeres.tolerance_nm: [30, 80, log]
+  centromeres.spb_distance_nm: [270, 370, linear]
+  centromeres.tolerance_nm: [15, 100, log]
+  loops.cohesins_per_mb: [25, 50, log]
+  loops.active_sites: [0.7, 0.98, linear]
+  chromatin.stiffness_kt: [1.2, 2.0, log]
+  loops.spring_kt: [4, 40, log]
+  telomeres.spring_kt: [1, 8, log]
+  nucleus.density: [0.035, 0.07, linear]
