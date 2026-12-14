@@ -16,15 +16,14 @@
 # the missing ones, to the same folder.
 #
 # Examples:
-#   ./submit_scan.sh scan1 64 0      # pilot: 1/64 of the scan on one node
-#                                    # (~20 min), gives the time per nucleus
-#   ./submit_scan.sh scan1 6         # then the whole scan on 6 nodes: the
-#                                    # pilot nuclei are kept
+#   ./submit_scan.sh scan2 100 0     # pilot: 1/100 of the scan on one node
+#                                    # (~1 h), gives the time per nucleus
+#   ./submit_scan.sh scan2 10        # then the whole scan on 10 nodes
+#                                    # (~8 h): the pilot nuclei are kept
 #
-# Then copy the folder back (rsync -av) and:
-#   chromattice score -i $OUTDIR -e real_map.mcool
-# To look at one point: tar xf point_0012.tar gives point_0012/, the same
-# files as `chromattice batch`.
+# Then copy the folder back (rsync -av) and score it on the PC:
+#   chromattice score -i scan2 -e real_map.mcool --viewpoint V:116167
+# See docs/parallel.md and docs/scoring.md.
 
 set -euo pipefail
 
