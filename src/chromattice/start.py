@@ -2,12 +2,15 @@
 
 1. Place the 16 chromosomes as short parallel rods, on the SPB side.
 2. Lengthen each rod by inserting beads at random places.
+3. If an arm is trapped, start again from 1.
 """
 
+from chromattice.genome import CHROMOSOMES
 from chromattice.lattice import MOVES, N_MOVES
 
 SPACING = 4  # between two rods, in lattice units
 MAX_ROUNDS = 100_000
+MAX_TRIES = 10
 
 
 def find_columns(lattice, allowed):
@@ -41,9 +44,31 @@ def try_insert(path, free, lattice, bond_of_step, rng):
 def place_chromosomes(genome, lattice, allowed, rng):
     """Return the site of each bead."""
     columns = find_columns(lattice, allowed)
-    n_chromosomes = len(genome.first)
-    if len(columns) < n_chromosomes:
+    if len(columns) < len(genome.first):
         raise RuntimeError("Nucleus too small to place the 16 chromosomes")
+    # A bead goes in only next to two beads of its arm. The wall, the
+    # nucleolus and the other arms can leave no free site there, even in an
+    # empty nucleus: the arm is trapped. Then try other rods.
+    for _ in range(MAX_TRIES):
+        arms = grow_arms(genome, lattice, allowed, columns, rng)
+        trapped = [(a // 2, len(path), n_beads)
+                   for a, (path, n_beads) in enumerate(arms)
+                   if len(path) < n_beads]
+        if not trapped:
+            sites = []
+            for (left, _), (right, _) in zip(arms[::2], arms[1::2]):
+                sites += left[::-1] + right[1:]
+            return sites
+    c, n_now, n_beads = trapped[0]
+    name = list(CHROMOSOMES)[c]
+    raise RuntimeError(
+        f"An arm of chromosome {name} is trapped at {n_now} of its "
+        f"{n_beads} beads ({MAX_TRIES} tries): no free site next to it")
+
+
+def grow_arms(genome, lattice, allowed, columns, rng):
+    """Return the arms: (sites, number of beads it should have)."""
+    n_chromosomes = len(genome.first)
     chosen = rng.permutation(columns)[:n_chromosomes]
 
     # Each chromosome = two arms that start from the centromere (z = 0). Each
@@ -74,10 +99,4 @@ def place_chromosomes(genome, lattice, allowed, rng):
             break
         for path in growing:
             try_insert(path, free, lattice, bond_of_step, rng)
-    else:
-        raise RuntimeError("No room left for the chromosomes: lower density")
-
-    sites = []
-    for (left, _), (right, _) in zip(arms[::2], arms[1::2]):
-        sites += left[::-1] + right[1:]
-    return sites
+    return arms
