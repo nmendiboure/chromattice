@@ -86,6 +86,11 @@ chromattice score data/scan real_map.mcool
 the mean distance of the 10 ratios to 1 (0 = perfect, 0.1 = 10 % off);
 `gap_weighted` is the same where the noisy ratios count less.
 
+Add `--viewpoint V:116167` to also compare how the genome looks from one
+place, here the DNA break of SHERPA, towards the other chromosomes:
+`viewpoint correlation` (1 = same peaks and troughs) and
+`viewpoint chromosome gap` (0 = each chromosome gets the right share).
+
 On a cluster, cut the scan in shards, one per computer: `--shards 4
 --shard 0` on the first one, `--shard 1` on the second... For CC-IN2P3, see
 `bash/in2p3/submit_scan.sh`. Points or nuclei can be added later: raise them

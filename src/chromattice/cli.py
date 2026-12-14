@@ -100,10 +100,11 @@ def scan(args):
 
 
 def score(args):
-    from chromattice.scan import score_scan
+    from chromattice.scan import read_viewpoint, score_scan
 
     try:
-        score_scan(args.folder, args.experiment, args.workers)
+        viewpoint = args.viewpoint and read_viewpoint(args.viewpoint)
+        score_scan(args.folder, args.experiment, args.workers, viewpoint)
     except (OSError, ValueError, KeyError) as error:
         sys.exit(str(error))
     print(f"Saved in {args.folder / 'scores.csv'}")
@@ -182,6 +183,9 @@ def main():
         "score", help="compare each point of a scan with a real map")
     cmd.add_argument("folder", type=Path, help="folder made by `scan`")
     cmd.add_argument("experiment", type=Path, help="real map, .mcool")
+    cmd.add_argument("--viewpoint", help="also compare how the genome looks "
+                     "from this place, e.g. V:116167 (the DNA break of "
+                     "SHERPA)")
     cmd.add_argument("--workers", type=int, default=os.process_cpu_count())
     cmd.set_defaults(function=score)
 

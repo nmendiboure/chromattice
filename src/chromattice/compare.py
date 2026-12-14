@@ -142,6 +142,34 @@ def find_ratios(maps):
     return ratios, correlations
 
 
+def from_viewpoint(maps, chromosome, position):
+    """How the genome looks from one bin (e.g. a DNA break), on the other
+    chromosomes. Return 2 numbers:
+    - correlation of the contacts of this bin, bin by bin (1 = same peaks
+      and troughs),
+    - mean distance to 1 of the ratios per chromosome, in log (0 = each
+      chromosome gets the right share of its contacts).
+    """
+    v = np.flatnonzero((maps.chromosome == chromosome)
+                       & (maps.start == position // maps.resolution
+                          * maps.resolution))
+    if len(v) == 0 or not maps.good[v[0]]:
+        return np.nan, np.nan  # a bin without data
+    sim, exp = maps.sim[v[0]], maps.exp[v[0]]
+    other = maps.good & (maps.chromosome != chromosome)
+    correlation = np.corrcoef(sim[other], exp[other])[0, 1]
+
+    # Sum of the contacts with each other chromosome
+    rest = maps.chromosome[other]
+    n = len(NAMES)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        ratio = (np.bincount(rest, sim[other], n)
+                 / np.bincount(rest, exp[other], n))
+        ratio = np.delete(ratio, chromosome)
+        # nan: no contact in both maps, nothing to compare
+        return correlation, np.nanmean(np.abs(np.log(ratio)))
+
+
 def contacts_by_distance(m, maps):
     """Mean contact at 2, 3, 4... bins of distance, on a chromosome."""
     i, j = np.nonzero(

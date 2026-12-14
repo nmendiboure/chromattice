@@ -217,32 +217,49 @@ def read_contacts(paths, n_bins):
     return m + np.triu(m, 1).T
 
 
-def measure(paths, experiment, resolution):
-    """Ratios simulation / experiment of these nuclei, and correlations."""
+def measure(paths, experiment, resolution, viewpoint=None):
+    """Ratios simulation / experiment of these nuclei, and correlations.
+
+    viewpoint: (chromosome from 0, bp), to add how the genome looks from
+    there (see compare.from_viewpoint).
+    """
     bins = bin_table(resolution)
     exp, exp_bins = read_experiment(experiment, resolution)
     sim = read_contacts(paths, len(bins))
     maps = compare.make_maps(sim, bins, exp, exp_bins, resolution)
     ratios, correlations = compare.find_ratios(maps)
-    return ratios | {f"correlation {name}": value
-                     for name, value in correlations.items()}
+    result = ratios | {f"correlation {name}": value
+                       for name, value in correlations.items()}
+    if viewpoint:
+        correlation, gap = compare.from_viewpoint(maps, *viewpoint)
+        result |= {"viewpoint correlation": correlation,
+                   "viewpoint chromosome gap": gap}
+    return result
 
 
-def score_point(folder, point, experiment, resolution):
+def score_point(folder, point, experiment, resolution, viewpoint):
     """Ratios of one point, and how much they differ between two halves."""
     paths = sorted(contact_path(folder, point, 1).parent.glob("*.npz"))
     if len(paths) < 2:
         return {"nuclei": len(paths)}, {}
-    ratios = measure(paths, experiment, resolution)
+    ratios = measure(paths, experiment, resolution, viewpoint)
     odd = measure(paths[0::2], experiment, resolution)
     even = measure(paths[1::2], experiment, resolution)
     with np.errstate(divide="ignore", invalid="ignore"):
-        gap = {name: np.log(odd[name] / even[name]) for name in ratios
+        gap = {name: np.log(odd[name] / even[name]) for name in odd
                if not name.startswith("correlation")}
     return {"nuclei": len(paths)} | ratios, gap
 
 
-def score_scan(folder, experiment, workers):
+def read_viewpoint(text):
+    """'V:116167' -> (4, 116167): chromosome counted from 0, bp."""
+    name, bp = text.split(":")
+    if name not in CHROMOSOMES:
+        raise ValueError(f"{name}: chromosomes are {', '.join(CHROMOSOMES)}")
+    return list(CHROMOSOMES).index(name), int(bp)
+
+
+def score_scan(folder, experiment, workers, viewpoint=None):
     """Score every point of a scan, best first. Save it as scores.csv."""
     settings = yaml.safe_load((folder / "scan.yaml").read_text())
     points = pd.read_csv(folder / "points.csv", index_col="point")
@@ -250,7 +267,8 @@ def score_scan(folder, experiment, workers):
     with ProcessPoolExecutor(workers) as pool:
         results = list(pool.map(score_point, repeat(folder), points.index,
                                 repeat(str(experiment)),
-                                repeat(settings["resolution"])))
+                                repeat(settings["resolution"]),
+                                repeat(viewpoint)))
     table = points.join(pd.DataFrame([r for r, _ in results],
                                      index=points.index))
     gaps = pd.DataFrame([g for _, g in results], index=points.index)
@@ -278,5 +296,7 @@ def score_scan(folder, experiment, workers):
     for name in names:
         print(f"  {name:24s}{noise[name]:6.3f}")
     print("Best points (gap: 0 = perfect, 0.1 = 10 % off):")
-    print(table[["nuclei", "gap", "gap_weighted"]].head(10).to_string(
-        float_format="%.3f"))
+    columns = ["nuclei", "gap", "gap_weighted"]
+    if viewpoint:
+        columns += ["viewpoint correlation", "viewpoint chromosome gap"]
+    print(table[columns].head(10).to_string(float_format="%.3f"))

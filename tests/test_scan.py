@@ -8,7 +8,8 @@ import yaml
 
 from chromattice.hic import make_hic
 from chromattice.scan import (
-    contact_path, make_points, measure, point_config, run_scan, score_scan,
+    contact_path, make_points, measure, point_config, read_viewpoint, run_scan,
+    score_scan,
 )
 from chromattice.simulate import simulate_many
 
@@ -51,6 +52,12 @@ def test_more_points_keep_the_first_ones():
     first = make_points(settings)
     settings["points"] = 16
     assert make_points(settings).iloc[:8].equals(first)
+
+
+def test_viewpoint_is_read_from_text():
+    assert read_viewpoint("V:116167") == (4, 116_167)
+    with pytest.raises(ValueError):
+        read_viewpoint("chr5:116167")
 
 
 def test_point_config_changes_only_its_settings():
@@ -98,9 +105,16 @@ def test_a_point_matches_its_own_map(settings_path, tmp_path):
     make_hic(nuclei, nuclei / "hic.mcool", CONTACT_NM, workers=2)
 
     paths = [contact_path(folder, 2, seed) for seed in (1, 2, 3)]
-    ratios = measure(paths, str(nuclei / "hic.mcool"), 10_000)
+    ratios = measure(paths, str(nuclei / "hic.mcool"), 10_000,
+                     viewpoint=(4, 116_167))
+    # Seen from a place: same peaks (correlation 1), right share of each
+    # chromosome (gap 0)
+    assert ratios.pop("viewpoint correlation") == pytest.approx(1)
+    gap = ratios.pop("viewpoint chromosome gap")
+    assert gap == pytest.approx(0, abs=1e-9)
     values = np.array(list(ratios.values()))
     np.testing.assert_allclose(values[np.isfinite(values)], 1)
 
-    score_scan(folder, nuclei / "hic.mcool", workers=2)
+    score_scan(folder, nuclei / "hic.mcool", workers=2,
+               viewpoint=(4, 116_167))
     assert (folder / "scores.csv").exists()
