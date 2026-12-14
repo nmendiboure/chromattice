@@ -1,5 +1,6 @@
 """Check that nuclei simulated in parallel are right, and kept."""
 
+import os
 from pathlib import Path
 
 import h5py
@@ -7,6 +8,7 @@ import pytest
 import yaml
 
 from chromattice.files import nucleus_path
+from chromattice.pool import make_pool
 from chromattice.simulate import simulate, simulate_many
 
 CONFIG = Path(__file__).parents[1] / "configs" / "test.yaml"
@@ -54,3 +56,12 @@ def test_one_failure_does_not_stop_the_others(config, tmp_path):
     nucleus_path(tmp_path, 1).with_suffix(".part").mkdir()
     assert simulate_many(config, 2, tmp_path, workers=1) == [1]
     assert nucleus_path(tmp_path, 2).exists()
+
+
+def test_one_worker_stays_in_this_process():
+    """So that a debugger stops at breakpoints."""
+    with make_pool(1) as pool:
+        assert pool.submit(os.getpid).result() == os.getpid()
+        assert list(pool.map(abs, [-1, 2])) == [1, 2]
+        with pytest.raises(ZeroDivisionError):
+            pool.submit(divmod, 1, 0).result()

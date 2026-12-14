@@ -1,7 +1,6 @@
 """Hi-C map of the simulated nuclei: how often are two beads in contact?"""
 
 import tempfile
-from concurrent.futures import ProcessPoolExecutor
 from itertools import repeat
 from pathlib import Path
 
@@ -13,6 +12,7 @@ from scipy.spatial import cKDTree
 
 from chromattice.files import read_config
 from chromattice.genome import CHROMOSOMES
+from chromattice.pool import make_pool
 
 # Bin sizes of the .mcool, in bp (only the multiples of the bead size)
 RESOLUTIONS = (4_000, 5_000, 10_000, 20_000, 40_000)
@@ -48,7 +48,7 @@ def make_hic(folder, output, contact_nm, workers):
     n_beads = len(bins)
 
     total = np.zeros(n_beads ** 2, np.int32)
-    with ProcessPoolExecutor(workers) as pool:
+    with make_pool(workers) as pool:
         results = pool.map(count_contacts, paths, repeat(contact_nm))
         for pair, count in results:
             total[pair] += count

@@ -6,7 +6,6 @@ live cells (Herbert et al. 2017): the step duration that puts the simulated
 curves on the measured ones is the answer.
 """
 
-from concurrent.futures import ProcessPoolExecutor
 from itertools import repeat
 from pathlib import Path
 
@@ -18,6 +17,7 @@ import pandas as pd
 from chromattice import engine
 from chromattice.compare import EXP, GRID, SIM, save, set_style
 from chromattice.files import read_config
+from chromattice.pool import make_pool
 from chromattice.genome import CHROMOSOMES, make_genome
 from chromattice.simulate import make_engine, make_world
 
@@ -130,7 +130,7 @@ def measure_msd(folder, output, n_nuclei, n_steps, every, workers):
     chromosome = [list(CHROMOSOMES).index(c) for c in loci.chromosome]
     beads = genome.first[chromosome] + loci.position.to_numpy() // bead_bp
 
-    with ProcessPoolExecutor(workers) as pool:
+    with make_pool(workers) as pool:
         tracks = list(pool.map(follow, paths, repeat(beads),
                                repeat(n_steps), repeat(every)))
 

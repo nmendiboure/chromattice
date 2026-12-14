@@ -133,5 +133,13 @@ in the YAML and run again in the same folder.
 | `scan.py`                  | search for the best settings             |
 | `herbert2017_msd.tsv`      | locus motion in live cells               |
 | `cli.py`                   | the `chromattice` command                |
+| `pool.py`                  | several processes, or one for debugging  |
 
 Run the tests with `pytest`.
+
+`python -m chromattice` works like `chromattice` (handy in an IDE). PyCharm
+finds a ready-made run configuration for each command in `.run/`. With
+`--workers 1`, everything runs in one process, so a debugger stops at
+breakpoints. Not in `engine.py`, compiled by Numba: set the environment
+variable `NUMBA_DISABLE_JIT=1` to debug it, with `configs/test.yaml` (it gets
+100 to 1000 times slower).

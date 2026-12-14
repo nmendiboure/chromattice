@@ -1,7 +1,7 @@
 """Simulate nuclei, from the settings to the result files."""
 
 import time
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import as_completed
 
 import numpy as np
 
@@ -10,6 +10,7 @@ from chromattice.files import create_h5, nucleus_path, read_config
 from chromattice.genome import DNA, make_genome
 from chromattice.lattice import Lattice, bending_energies
 from chromattice.loops import draw_loops
+from chromattice.pool import make_pool
 from chromattice.start import place_chromosomes
 
 
@@ -110,7 +111,7 @@ def simulate_many(config, n_nuclei, folder, workers):
 
     failed = []
     start = time.perf_counter()
-    with ProcessPoolExecutor(workers) as pool:
+    with make_pool(workers) as pool:
         jobs = {
             pool.submit(simulate, config, seed, path, verbose=False): seed
             for seed, path in todo.items()

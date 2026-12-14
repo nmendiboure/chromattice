@@ -13,7 +13,7 @@ import copy
 import os
 import tempfile
 import time
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import as_completed
 from functools import cache
 from itertools import repeat
 from pathlib import Path
@@ -27,6 +27,7 @@ from scipy.stats import qmc
 from chromattice import compare
 from chromattice.genome import CHROMOSOMES
 from chromattice.hic import count_contacts
+from chromattice.pool import make_pool
 from chromattice.simulate import simulate
 
 # Below this noise, a ratio is "good enough": 0.05 = 5 % off
@@ -175,7 +176,7 @@ def run_scan(settings_path, folder, shard, n_shards, workers):
 
     failed = []
     start = time.perf_counter()
-    with ProcessPoolExecutor(workers) as pool:
+    with make_pool(workers) as pool:
         jobs = {}
         for point, seed in todo:
             path = contact_path(folder, point, seed)
@@ -264,7 +265,7 @@ def score_scan(folder, experiment, workers, viewpoint=None):
     settings = yaml.safe_load((folder / "scan.yaml").read_text())
     points = pd.read_csv(folder / "points.csv", index_col="point")
     print(f"Scoring {len(points)} points", flush=True)
-    with ProcessPoolExecutor(workers) as pool:
+    with make_pool(workers) as pool:
         results = list(pool.map(score_point, repeat(folder), points.index,
                                 repeat(str(experiment)),
                                 repeat(settings["resolution"]),
