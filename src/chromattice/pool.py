@@ -1,5 +1,6 @@
 """Run jobs on several processes, or in this one (for a debugger)."""
 
+import os
 from concurrent.futures import Executor, Future, ProcessPoolExecutor
 
 
@@ -20,4 +21,11 @@ class InProcess(Executor):
 
 def make_pool(workers):
     """workers processes in parallel, or this process alone if 1."""
-    return InProcess() if workers == 1 else ProcessPoolExecutor(workers)
+    if workers == 1:
+        return InProcess()
+    # One core per process: without this, NumPy starts as many threads as
+    # cores in each process, and they slow each other down
+    for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS",
+                 "MKL_NUM_THREADS", "NUMBA_NUM_THREADS"):
+        os.environ.setdefault(name, "1")
+    return ProcessPoolExecutor(workers)

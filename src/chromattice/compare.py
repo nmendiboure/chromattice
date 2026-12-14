@@ -66,10 +66,17 @@ def balance(counts, good, n_rounds=200):
     # experiment does not measure them well.
     i, j = np.indices(m.shape, sparse=True)
     m[np.abs(i - j) < 2] = 0
+    # Each round divides row i and column i by the square root of the
+    # total of bin i. The factors are kept in a vector, and the matrix is
+    # rescaled once at the end: balanced[i, j] = bias[i] * m[i, j] * bias[j]
+    bias = np.ones(len(m))
     for _ in range(n_rounds):
-        total = np.where(good, m.sum(axis=1), 1)
-        m /= np.sqrt(np.outer(total, total))
-    return m
+        total = bias * (m @ bias)
+        # Stop when all the totals are equal, to 1e-9 (often ~60 rounds)
+        if np.ptp(total[good]) < 1e-9 * total[good].mean():
+            break
+        bias /= np.sqrt(np.where(good, total, 1))
+    return m * np.outer(bias, bias)
 
 
 def read_maps(sim_path, exp_path, resolution):

@@ -25,8 +25,12 @@ def count_contacts(path, contact_nm):
     """
     with h5py.File(path) as file:
         positions = file["positions"][:] * file.attrs["nm_per_unit"]
-    n_beads = positions.shape[1]
+    return find_contacts(positions, contact_nm)
 
+
+def find_contacts(positions, contact_nm):
+    """Same, from the positions in nm: (frames, beads, 3)."""
+    n_beads = positions.shape[1]
     pairs = []
     for xyz in positions:
         i, j = cKDTree(xyz).query_pairs(contact_nm, output_type="ndarray").T

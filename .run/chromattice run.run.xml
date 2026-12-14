@@ -17,7 +17,7 @@
     <option name="RUN_TOOL" value="" />
     <option name="RUN_AS_SCRIPT" value="false" />
     <option name="SCRIPT_NAME" value="chromattice" />
-    <option name="PARAMETERS" value="run configs/test.yaml --seed 1" />
+    <option name="PARAMETERS" value="run -c configs/test.yaml -s 1" />
     <option name="SHOW_COMMAND_LINE" value="false" />
     <option name="EMULATE_TERMINAL" value="false" />
     <option name="MODULE_MODE" value="true" />

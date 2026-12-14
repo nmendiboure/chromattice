@@ -18,15 +18,28 @@ conda activate chromattice
 Check that it works (a few seconds):
 
 ```bash
-chromattice run configs/test.yaml
+chromattice run -c configs/test.yaml
 ```
 
 ## Use
 
+`chromattice <command> -h` lists the options of a command. The same letters
+mean the same thing everywhere:
+
+| Option               | Meaning                                         |
+|----------------------|-------------------------------------------------|
+| `-c`, `--config`     | settings, YAML file (see `configs/`)            |
+| `-i`, `--input`      | what to read: a folder of nuclei, or one `.h5`  |
+| `-o`, `--output`     | where to write                                  |
+| `-e`, `--experiment` | real Hi-C map, `.mcool`                         |
+| `-n`, `--nuclei`     | how many nuclei                                 |
+| `-s`, `--seed`       | nucleus number                                  |
+| `-w`, `--workers`    | how many at a time (default: all the cores)     |
+
 Simulate one nucleus (about 5 minutes):
 
 ```bash
-chromattice run configs/g2m_2kb.yaml --seed 1
+chromattice run -c configs/g2m_2kb.yaml -s 1
 ```
 
 The result is `data/g2m_2kb/nucleus_0001.h5`. Another seed gives another
@@ -35,18 +48,18 @@ nucleus. The settings are explained in the YAML file.
 Simulate 100 nuclei, several at a time:
 
 ```bash
-chromattice batch configs/g2m_2kb.yaml --nuclei 100
+chromattice batch -c configs/g2m_2kb.yaml -n 100
 ```
 
-This uses the whole computer, about 45 minutes on a 14-core PC. Add
-`--workers 10` to run only 10 at a time. If you stop it (Ctrl+C), run the same
-command again: finished nuclei are kept.
+This uses the whole computer, about 45 minutes on a 14-core PC. Add `-w 10`
+to run only 10 at a time. If you stop it (Ctrl+C), run the same command
+again: finished nuclei are kept.
 
 Make the Hi-C map of these nuclei, then compare it with a real one:
 
 ```bash
-chromattice hic data/g2m_2kb
-chromattice compare data/g2m_2kb real_map.mcool
+chromattice hic -i data/g2m_2kb
+chromattice compare -i data/g2m_2kb -e real_map.mcool
 ```
 
 The map is `data/g2m_2kb/hic.mcool`. The figures and the simulation /
@@ -56,7 +69,7 @@ Measure how long one step lasts, in seconds, from the motion of 4 loci of
 chromosome IV measured in live cells (Herbert et al. 2017):
 
 ```bash
-chromattice msd data/g2m_2kb
+chromattice msd -i data/g2m_2kb
 ```
 
 The nuclei are restarted for a short time with many frames (about 10
@@ -65,7 +78,7 @@ minutes). The result and the figure are in `data/g2m_2kb/msd/`.
 To look at a nucleus in [OVITO](https://www.ovito.org), make a `.gsd` file:
 
 ```bash
-chromattice export data/g2m_2kb/nucleus_0001.h5
+chromattice export -i data/g2m_2kb/nucleus_0001.h5
 ```
 
 In OVITO, add *Color coding* on *Charge* to get one color per chromosome.
@@ -75,12 +88,21 @@ In OVITO, add *Color coding* on *Charge* to get one color per chromosome.
 `configs/scan.yaml` lists the settings to vary and their range. Each
 *point* is one set of values, drawn from a Sobol sequence (it covers the
 ranges more evenly than random draws). All the points are simulated with the
-same nuclei (seeds 1, 2, 3...), and only their contacts are kept:
+same nuclei (seeds 1, 2, 3...):
 
 ```bash
-chromattice scan configs/scan.yaml
-chromattice score data/scan real_map.mcool
+chromattice scan -c configs/scan.yaml
+chromattice pack -i data/scan
+chromattice score -i data/scan -e real_map.mcool
 ```
+
+`scan` saves the nuclei as `batch` does, one folder per point:
+`data/scan/point_0012/nucleus_0003.h5`. `pack` puts the nuclei of each
+point in one file, `point_0012.tar` (not compressed): a few big files copy
+much faster than many small ones. `tar xf point_0012.tar` gives the folder
+back, to use `hic`, `compare` or `export` on one point. `score` reads the
+folders and the tars. Like `hic`, it counts the contacts itself: change the
+distance with `-d` and the bin size with `-r`.
 
 `data/scan/scores.csv` gives the ratios of each point, best first. `gap` is
 the mean distance of the 10 ratios to 1 (0 = perfect, 0.1 = 10 % off);
@@ -139,7 +161,7 @@ Run the tests with `pytest`.
 
 `python -m chromattice` works like `chromattice` (handy in an IDE). PyCharm
 finds a ready-made run configuration for each command in `.run/`. With
-`--workers 1`, everything runs in one process, so a debugger stops at
+`-w 1`, everything runs in one process, so a debugger stops at
 breakpoints. Not in `engine.py`, compiled by Numba: set the environment
 variable `NUMBA_DISABLE_JIT=1` to debug it, with `configs/test.yaml` (it gets
 100 to 1000 times slower).

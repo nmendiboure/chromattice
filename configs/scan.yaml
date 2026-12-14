@@ -5,8 +5,6 @@ base: g2m_2kb.yaml        # config giving all the other settings
 seed: 2026                # fixes the points drawn
 points: 256               # number of sets of values, best a power of 2
 nuclei: 40                # nuclei per point
-contact_nm: 60            # two beads closer than this are in contact, nm
-resolution: 10_000        # bin size of the contact maps kept, bp
 
 parameters:               # setting: [lowest, highest, linear or log]
   telomeres.attraction_kt: [0.6, 1.6, linear]

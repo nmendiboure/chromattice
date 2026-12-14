@@ -1,5 +1,6 @@
 """Check the search for the best settings."""
 
+import tarfile
 from pathlib import Path
 
 import numpy as np
@@ -8,8 +9,8 @@ import yaml
 
 from chromattice.hic import make_hic
 from chromattice.scan import (
-    contact_path, make_points, measure, point_config, read_viewpoint, run_scan,
-    score_scan,
+    make_points, measure, pack_scan, point_config, read_point, read_viewpoint,
+    run_scan, score_scan,
 )
 from chromattice.simulate import simulate_many
 
@@ -25,7 +26,6 @@ def settings_path(tmp_path):
     (tmp_path / "base.yaml").write_text(yaml.safe_dump(base))
     settings = {
         "base": "base.yaml", "seed": 1, "points": 4, "nuclei": 3,
-        "contact_nm": CONTACT_NM, "resolution": 10_000,
         "parameters": {
             "telomeres.attraction_kt": [0.5, 1.5, "linear"],
             "loops.cohesins_per_mb": [10, 40, "log"],
@@ -72,15 +72,31 @@ def test_point_config_changes_only_its_settings():
 def test_shards_share_the_work(settings_path, tmp_path):
     folder = tmp_path / "out"
     assert run_scan(settings_path, folder, 0, 2, workers=2) == []
-    done = sorted(folder.glob("point_*/*.npz"))
+    done = sorted(folder.glob("point_*/*.h5"))
     assert len(done) == 6
     # Shard 0 does the first nuclei of all the points
     assert {path.name for path in done} == {
-        "nucleus_0001.npz", "nucleus_0002.npz"}
+        "nucleus_0001.h5", "nucleus_0002.h5"}
     date = done[0].stat().st_mtime_ns
     assert run_scan(settings_path, folder, 1, 2, workers=2) == []
-    assert len(list(folder.glob("point_*/*.npz"))) == 12
+    assert len(list(folder.glob("point_*/*.h5"))) == 12
     assert done[0].stat().st_mtime_ns == date  # kept, not redone
+
+
+def test_packed_nuclei_are_kept(settings_path, tmp_path):
+    folder = tmp_path / "out"
+    run_scan(settings_path, folder, 0, 2, workers=2)
+    pack_scan(folder)
+    assert not list(folder.glob("point_*/"))  # folders emptied
+    with tarfile.open(folder / "point_0000.tar") as tar:
+        assert tar.getnames() == ["point_0000/nucleus_0001.h5",
+                                  "point_0000/nucleus_0002.h5"]
+    # The nuclei in the tars are not done again
+    run_scan(settings_path, folder, 0, 1, workers=2)
+    assert len(list(folder.glob("point_*/*.h5"))) == 12 - 6
+    pack_scan(folder)
+    with tarfile.open(folder / "point_0000.tar") as tar:
+        assert len(tar.getnames()) == 3
 
 
 def test_settings_are_never_mixed(settings_path, tmp_path):
@@ -104,8 +120,10 @@ def test_a_point_matches_its_own_map(settings_path, tmp_path):
     simulate_many(point_config(base, values), 3, nuclei, workers=2)
     make_hic(nuclei, nuclei / "hic.mcool", CONTACT_NM, workers=2)
 
-    paths = [contact_path(folder, 2, seed) for seed in (1, 2, 3)]
-    ratios = measure(paths, str(nuclei / "hic.mcool"), 10_000,
+    pack_scan(folder)  # read from the tar from now on
+    odd, even, n = read_point(folder, 2, CONTACT_NM, 10_000)
+    assert n == 3
+    ratios = measure(odd + even, str(nuclei / "hic.mcool"), 10_000,
                      viewpoint=(4, 116_167))
     # Seen from a place: same peaks (correlation 1), right share of each
     # chromosome (gap 0)
@@ -116,5 +134,5 @@ def test_a_point_matches_its_own_map(settings_path, tmp_path):
     np.testing.assert_allclose(values[np.isfinite(values)], 1)
 
     score_scan(folder, nuclei / "hic.mcool", workers=2,
-               viewpoint=(4, 116_167))
+               contact_nm=CONTACT_NM, viewpoint=(4, 116_167))
     assert (folder / "scores.csv").exists()

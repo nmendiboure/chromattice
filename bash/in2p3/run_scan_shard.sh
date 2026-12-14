@@ -28,14 +28,14 @@ source "$CONDA_ROOT/etc/profile.d/conda.sh"
 conda activate chromattice
 
 echo "[$(date)] shard ${SLURM_ARRAY_TASK_ID}/$((N_SHARDS - 1)) on $(hostname)," \
-     "${SLURM_CPUS_PER_TASK} cores, temporary files in ${TMPDIR:-/tmp}"
+     "${SLURM_CPUS_PER_TASK} cores"
 
-# Positions are written in $TMPDIR (local disk of the node) and deleted:
-# only the contacts of each nucleus go to OUTDIR
-chromattice scan "$SCAN_YAML" \
+# One .h5 per nucleus, as `chromattice batch` writes them:
+# OUTDIR/point_0012/nucleus_0003.h5
+chromattice scan -c "$SCAN_YAML" \
+    -o "$OUTDIR" \
     --shard "$SLURM_ARRAY_TASK_ID" \
     --shards "$N_SHARDS" \
-    --workers "$SLURM_CPUS_PER_TASK" \
-    --output "$OUTDIR"
+    -w "$SLURM_CPUS_PER_TASK"
 
 echo "[$(date)] shard ${SLURM_ARRAY_TASK_ID} done"
