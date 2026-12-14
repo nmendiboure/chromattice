@@ -6,7 +6,7 @@
 
 base: g2m_2kb.yaml        # all the other settings (next to this file)
 seed: 2026                # fixes the points drawn
-points: 128               # best as a power of 2. Can be raised later (256):
+points: 256               # best as a power of 2.
                           # the first 128 points stay the same
 nuclei: 40                # per point. Can be raised later too
 contact_nm: 60            # two beads closer than this are in contact

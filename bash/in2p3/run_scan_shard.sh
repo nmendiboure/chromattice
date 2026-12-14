@@ -6,7 +6,7 @@
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=36
 #SBATCH --hint=nomultithread   # one nucleus per physical core
-#SBATCH --mem=32G              # ~0.3 GB per nucleus running
+#SBATCH --mem=64G
 #SBATCH --time=10:00:00
 #SBATCH --partition=htc
 # --array is set by submit_scan.sh: one shard (one node) per array task
