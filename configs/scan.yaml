@@ -1,29 +1,21 @@
 # Search for the best settings: `chromattice scan`, then `chromattice score`.
-# Point = one set of values for the settings below. All the points are
-# simulated with the same nuclei (seeds 1, 2, 3...).
-# 256 points x 40 nuclei = 10240 nuclei, ~1200 core-hours:
-# about 5 h 30 on 6 nodes of 36 cores.
-# Fixed on purpose: the nucleolus (30 % of the nucleus, from the
-# literature) and the nucleus radius (measured).
+# Each point is one set of values, simulated with the same nuclei.
 
-base: g2m_2kb.yaml        # all the other settings (next to this file)
+base: g2m_2kb.yaml        # config giving all the other settings
 seed: 2026                # fixes the points drawn
-points: 256               # best as a power of 2. Can be raised later (512):
-                          # the first 256 points stay the same
-nuclei: 40                # per point. Can be raised later too
-contact_nm: 60            # two beads closer than this are in contact
-resolution: 10_000        # bp, bins of the contact maps kept
+points: 256               # number of sets of values, best a power of 2
+nuclei: 40                # nuclei per point
+contact_nm: 60            # two beads closer than this are in contact, nm
+resolution: 10_000        # bin size of the contact maps kept, bp
 
-parameters:               # setting: [lowest, highest, scale]
-                          # log: each factor counts the same (1 to 2 as
-                          # much as 2 to 4), for values that span x2 or more
+parameters:               # setting: [lowest, highest, linear or log]
   telomeres.attraction_kt: [0.6, 1.6, linear]
-  telomeres.tolerance_nm: [25, 150, log]
+  telomeres.tolerance_nm: [25, 100, log]
   centromeres.spb_distance_nm: [280, 420, linear]
-  centromeres.tolerance_nm: [10, 100, log]
+  centromeres.tolerance_nm: [10, 60, log]
   loops.cohesins_per_mb: [25, 70, log]
-  loops.active_sites: [0.6, 1.0, linear]
+  loops.active_sites: [0.8, 1.0, linear]
   chromatin.stiffness_kt: [1.0, 3.0, log]
   loops.spring_kt: [2, 20, log]
   telomeres.spring_kt: [1, 10, log]
-  nucleus.density: [0.03, 0.06, linear]   # bead size: 34 to 43 nm
+  nucleus.density: [0.03, 0.06, linear]

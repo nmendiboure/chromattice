@@ -1,40 +1,40 @@
-# Quick check of the installation, 1 bead = 10 kb. A few seconds.
-# kT = energy of thermal agitation: 1 kT is easily crossed, 20 kT almost never.
+# Quick check of the installation, 1 bead = 10 kb.
+# kT: energy of thermal agitation, the unit of all energies.
 
 bead_bp: 10000
 
 nucleus:
   radius_nm: 1000
-  density: 0.04             # share of the nucleus filled by the beads;
-                            # sets the bead size (64 nm here)
+  density: 0.04             # share of the nucleus filled by the beads,
+                            # sets the bead size
 
 chromatin:
-  stiffness_kt: 1.08        # cost of a bend between two beads
+  stiffness_kt: 1.08        # cost of a bend, kT
 
 loops:                      # made by the cohesins
-  cohesins_per_mb: 25       # 0 = no loops
+  cohesins_per_mb: 25       # loops per Mb; 0 = no loops
   active_sites: 0.56        # share of the Scc1 sites used in each nucleus
-  spring_kt: 5              # strength, per bead^2
+  spring_kt: 5              # strength, kT per bead^2
 
 nucleolus:
   volume_fraction: 0.30     # share of the nucleus
   center: 0.55              # 0 = nucleus center, 1 = wall opposite the SPB
   shape: [1.15, 1.0, 0.9]   # relative lengths of its 3 axes
-  rdna_pull_kt: 20          # pulls the rDNA inside
+  rdna_pull_kt: 20          # pulls the rDNA inside, kT
 
 centromeres:
   spb_position: 0.95        # 0 = nucleus center, 1 = wall
-  spb_distance_nm: 400      # length of the microtubules
-  tolerance_nm: 25          # free within +/- this distance
-  spring_kt: 5              # pull-back strength, per bead^2
+  spb_distance_nm: 400      # length of the microtubules, nm
+  tolerance_nm: 25          # free within +/- this distance, nm
+  spring_kt: 5              # pull-back strength, kT per bead^2
 
 telomeres:
   radius: 0.95              # 0 = nucleus center, 1 = wall
-  tolerance_nm: 22
-  spring_kt: 5
-  attraction_kt: 3          # between two telomeres closer than 60 nm
-  mobility: 0.1             # chromosome ends drag an anchor of the
-  slow_kb: 40               # envelope: their last 40 kb move 10x less
+  tolerance_nm: 22          # free within +/- this distance, nm
+  spring_kt: 5              # pull-back strength, kT per bead^2
+  attraction_kt: 3          # between two telomeres in contact, kT
+  mobility: 0.1             # speed of the chromosome ends (1 = normal)
+  slow_kb: 40               # length of these slow ends, kb
 
 # 1 step = each bead tries to move once, on average
 run:
@@ -43,4 +43,4 @@ run:
   retie_steps: 5_000        # then tied back to the wall little by little
   pivots_per_step: 50       # all along: chain ends turned as a whole
   frames: 20                # positions saved to the file
-  steps_per_frame: 1_000
+  steps_per_frame: 1_000    # steps between two frames
