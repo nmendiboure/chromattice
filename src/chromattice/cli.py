@@ -8,6 +8,7 @@ from pathlib import Path
 import yaml
 
 from chromattice.files import export_gsd, nucleus_path
+from chromattice.mesh import make_sphere
 from chromattice.simulate import simulate, simulate_many
 
 
@@ -41,6 +42,17 @@ def batch(args):
 def export(args):
     output = args.input.with_suffix(".gsd")
     export_gsd(args.input, output)
+    print(f"Saved in {output}")
+
+
+def mesh(args):
+    config = yaml.safe_load(args.config.read_text())
+    radius_nm = config["nucleus"]["radius_nm"]
+    output = args.output or Path("ressources", f"sphere_{radius_nm}.obj")
+    try:
+        make_sphere(radius_nm, output)
+    except RuntimeError as error:
+        sys.exit(str(error))
     print(f"Saved in {output}")
 
 
@@ -157,6 +169,15 @@ def main():
     cmd.add_argument("-i", "--input", type=Path, required=True,
                      metavar="H5", help="HDF5 file made by `run` or `batch`")
     cmd.set_defaults(function=export)
+
+    cmd = commands.add_parser(
+        "mesh", help="make the sphere of the nucleus for OVITO, with Blender")
+    cmd.add_argument("-c", "--config", type=Path, required=True,
+                     metavar="YAML",
+                     help="YAML file, gives the radius of the nucleus")
+    cmd.add_argument("-o", "--output", type=Path, metavar="PATH",
+                     help="default: ressources/sphere_<radius in nm>.obj")
+    cmd.set_defaults(function=mesh)
 
     cmd = commands.add_parser("hic", help="make the Hi-C map of the nuclei")
     cmd.add_argument("-i", "--input", type=Path, required=True,

@@ -55,6 +55,7 @@ mean the same thing everywhere:
 | `chromattice compare -i data/g2m_2kb -e real_map.mcool` | ratios simulation / experiment, figures | `data/g2m_2kb/compare/` |
 | `chromattice msd -i data/g2m_2kb` | duration of one step, from locus motion | `data/g2m_2kb/msd/` |
 | `chromattice export -i data/g2m_2kb/nucleus_0001.h5` | a file for [OVITO](https://www.ovito.org) (color by *Charge*: one color per chromosome) | `nucleus_0001.gsd` |
+| `chromattice mesh -c configs/g2m_2kb.yaml` | the sphere of the nucleus, to load in OVITO with the `.gsd`; needs [Blender](https://www.blender.org) (`blender` in the PATH) | `ressources/sphere_1000.obj` |
 
 Another seed gives another nucleus. If `batch` is stopped (Ctrl+C), run the
 same command again: finished nuclei are kept.
@@ -87,6 +88,7 @@ then `pack`. Steps in [docs/parallel.md](docs/parallel.md); how to read
 | `engine.py`                | the Monte Carlo moves                         |
 | `simulate.py`              | one nucleus, or many in parallel              |
 | `files.py`                 | HDF5 and GSD files                            |
+| `mesh.py`                  | sphere of the nucleus for OVITO, with Blender |
 | `hic.py`                   | the Hi-C map                                  |
 | `compare.py`               | comparison with a real map, figures           |
 | `msd.py`                   | locus motion, duration of one step            |
