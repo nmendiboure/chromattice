@@ -91,6 +91,7 @@ then `pack`. Steps in [docs/parallel.md](docs/parallel.md); how to read
 | `mesh.py`                  | sphere of the nucleus for OVITO, with Blender |
 | `hic.py`                   | the Hi-C map                                  |
 | `compare.py`               | comparison with a real map, figures           |
+| `figures.py`               | colors and style shared by the figures        |
 | `msd.py`                   | locus motion, duration of one step            |
 | `herbert2017_msd.tsv`      | locus motion in live cells                    |
 | `scan.py`                  | the points of a scan, simulated and packed    |

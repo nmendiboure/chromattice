@@ -7,12 +7,13 @@ import numpy as np
 import pytest
 import yaml
 
+from chromattice.cli import read_viewpoint
 from chromattice.hic import make_hic
 from chromattice.scan import (
     make_points, pack_scan, point_config, prepare_folder, read_settings,
     run_scan,
 )
-from chromattice.score import measure, read_point, read_viewpoint, score_scan
+from chromattice.score import measure, read_point, score_scan
 from chromattice.simulate import simulate_many
 
 CONFIG = Path(__file__).parents[1] / "configs" / "test.yaml"

@@ -41,31 +41,6 @@ def try_insert(path, free, lattice, bond_of_step, rng):
         path.insert(k + 1, new)
 
 
-def place_chromosomes(genome, lattice, allowed, rng):
-    """Return the site of each bead."""
-    columns = find_columns(lattice, allowed)
-    if len(columns) < len(genome.first):
-        raise RuntimeError("Nucleus too small to place the 16 chromosomes")
-    # A bead goes in only next to two beads of its arm. The wall, the
-    # nucleolus and the other arms can leave no free site there, even in an
-    # empty nucleus: the arm is trapped. Then try other rods.
-    for _ in range(MAX_TRIES):
-        arms = grow_arms(genome, lattice, allowed, columns, rng)
-        trapped = [(a // 2, len(path), n_beads)
-                   for a, (path, n_beads) in enumerate(arms)
-                   if len(path) < n_beads]
-        if not trapped:
-            sites = []
-            for (left, _), (right, _) in zip(arms[::2], arms[1::2]):
-                sites += left[::-1] + right[1:]
-            return sites
-    c, n_now, n_beads = trapped[0]
-    name = list(CHROMOSOMES)[c]
-    raise RuntimeError(
-        f"An arm of chromosome {name} is trapped at {n_now} of its "
-        f"{n_beads} beads ({MAX_TRIES} tries): no free site next to it")
-
-
 def grow_arms(genome, lattice, allowed, columns, rng):
     """Return the arms: (sites, number of beads it should have)."""
     n_chromosomes = len(genome.first)
@@ -100,3 +75,28 @@ def grow_arms(genome, lattice, allowed, columns, rng):
         for path in growing:
             try_insert(path, free, lattice, bond_of_step, rng)
     return arms
+
+
+def place_chromosomes(genome, lattice, allowed, rng):
+    """Return the site of each bead."""
+    columns = find_columns(lattice, allowed)
+    if len(columns) < len(genome.first):
+        raise RuntimeError("Nucleus too small to place the 16 chromosomes")
+    # A bead goes in only next to two beads of its arm. The wall, the
+    # nucleolus and the other arms can leave no free site there, even in an
+    # empty nucleus: the arm is trapped. Then try other rods.
+    for _ in range(MAX_TRIES):
+        arms = grow_arms(genome, lattice, allowed, columns, rng)
+        trapped = [(a // 2, len(path), n_beads)
+                   for a, (path, n_beads) in enumerate(arms)
+                   if len(path) < n_beads]
+        if not trapped:
+            sites = []
+            for (left, _), (right, _) in zip(arms[::2], arms[1::2]):
+                sites += left[::-1] + right[1:]
+            return sites
+    c, n_now, n_beads = trapped[0]
+    name = list(CHROMOSOMES)[c]
+    raise RuntimeError(
+        f"An arm of chromosome {name} is trapped at {n_now} of its "
+        f"{n_beads} beads ({MAX_TRIES} tries): no free site next to it")

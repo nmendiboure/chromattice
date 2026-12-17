@@ -17,7 +17,7 @@ import yaml
 from matplotlib.colors import TwoSlopeNorm
 
 from chromattice import compare
-from chromattice.compare import BLUE_RED, EXP, GRID, INK, SIM, save, set_style
+from chromattice.figures import BLUE_RED, EXP, GRID, INK, SIM, save, set_style
 from chromattice.genome import CHROMOSOMES
 from chromattice.hic import find_contacts
 from chromattice.model import Model
@@ -126,14 +126,6 @@ def score_point(folder, point, experiment, contact_nm, resolution,
     return {"nuclei": n} | ratios, halves
 
 
-def read_viewpoint(text):
-    """'V:116167' -> (4, 116167): chromosome counted from 0, bp."""
-    name, bp = text.split(":")
-    if name not in CHROMOSOMES:
-        raise ValueError(f"{name}: chromosomes are {', '.join(CHROMOSOMES)}")
-    return list(CHROMOSOMES).index(name), int(bp)
-
-
 def find_noise(halves):
     """Noise of each ratio, in log (0.05 = 5 %), from log(odd / even).
 
@@ -153,133 +145,6 @@ def add_gaps(table, noise):
     table["gap_weighted"] = ((off * weight).sum(axis=1, skipna=False)
                              / weight.sum())
     return weight
-
-
-# The whole scan
-
-def score_scan(folder, experiment, workers, contact_nm=60,
-               resolution=10_000, viewpoint=None):
-    """Score every point of a scan, save tables, configs and figures."""
-    settings = yaml.safe_load((folder / "scan.yaml").read_text())
-    parameters = settings["parameters"]
-    points = pd.read_csv(folder / "points.csv", index_col="point")
-    output = folder / "score"
-    output.mkdir(exist_ok=True)
-    lines = [f"Scan {folder.name}: {len(points)} points (point 0 = base "
-             f"config), contacts closer than {contact_nm} nm, bins of "
-             f"{resolution} bp, compared with {experiment.name}"]
-    print(lines[0], flush=True)
-
-    with make_pool(workers) as pool:
-        results = list(pool.map(score_point, repeat(folder), points.index,
-                                repeat(str(experiment)), repeat(contact_nm),
-                                repeat(resolution), repeat(viewpoint)))
-    table = points.join(pd.DataFrame([r for r, _ in results],
-                                     index=points.index))
-    halves = pd.DataFrame([h for _, h in results], index=points.index)
-    if halves.empty:
-        raise ValueError(f"No point of {folder} has 2 nuclei yet")
-    names = list(halves.columns)  # the ratios
-    noise = find_noise(halves)
-    weight = add_gaps(table, noise)
-    table = table.sort_values("gap_weighted")
-    table.to_csv(output / "scores.csv", float_format="%.4g")
-    pd.DataFrame({"noise": noise, "weight in gap_weighted":
-                  weight / weight.sum()}).rename_axis("ratio").to_csv(
-        output / "noise.csv", float_format="%.4g")
-
-    lines += ["", "Noise of each ratio (how much it moves between two "
-              "halves of the nuclei, 0.05 = 5 %):"]
-    lines += [f"  {name:24s}{noise[name]:6.3f}" for name in names]
-    columns = ["nuclei", "gap", "gap_weighted"]
-    if viewpoint:
-        columns += ["viewpoint correlation", "viewpoint chromosome gap"]
-    rank = table.index.get_loc(0) + 1 if 0 in table.index else None
-    lines += ["", "Best points (gap: 0 = perfect, 0.1 = 10 % off):",
-              table[columns].head(10).to_string(float_format="%.3f")]
-    if rank:
-        lines += [f"Base config (point 0): rank {rank} of {len(table)}, "
-                  f"gap_weighted {table.gap_weighted[0]:.3f}"]
-
-    best = table.index[0]
-    base_config = settings["base"]
-    write_config(output / "best_scanned.yaml", base_config,
-                 points.loc[best], f"point {best} of {folder.name}")
-
-    set_style()
-    plot_noise(noise, output)
-    # The model needs more points than numbers to fit, with room to spare
-    model = None
-    if len(table) >= 3 * (1 + 2 * len(parameters)):
-        model = Model(points.loc[table.index], table[names], parameters,
-                      weight)
-        lines += report_model(model, table, output, base_config,
-                              folder.name, settings["nuclei"])
-    else:
-        lines += ["", "Too few points for the predicted model"]
-    plot_ratios(table, names, model, output)
-    plot_settings(table, parameters, model, output)
-
-    text = "\n".join(lines)
-    print("\n".join(lines[1:]))
-    (output / "summary.txt").write_text(text + "\n")
-    return table
-
-
-def write_config(path, base, values, origin):
-    """A config ready for `chromattice batch`: the base with these values."""
-    config = point_config(base, {k: float(f"{v:.3g}")
-                                 for k, v in values.items()})
-    path.write_text(f"# Base config with the settings of {origin}\n"
-                    + yaml.safe_dump(config, sort_keys=False))
-
-
-def report_model(model, table, output, base, scan_name, n_nuclei):
-    """Save what the predicted model says; return the lines to print."""
-    parameters = model.parameters
-    names = model.names
-
-    effects = pd.DataFrame(model.effects(), index=list(parameters),
-                           columns=names)
-    effects.rename_axis("setting").to_csv(output / "effects.csv",
-                                          float_format="%.1f")
-    plot_effects(effects, output)
-
-    checked = model.cross_check()
-    miss = checked - model.log_ratio
-    miss[~np.isfinite(miss)] = np.nan  # a ratio of 0 cannot be predicted
-    error = pd.Series(np.sqrt(np.nanmean(miss ** 2, axis=0)), index=names)
-    pd.DataFrame({"prediction error": error}).rename_axis("ratio").to_csv(
-        output / "model_check.csv", float_format="%.4g")
-    plot_check(model, checked, error, output)
-
-    x = model.find_best()
-    values = from_unit(x[None], parameters).iloc[0]
-    predicted = np.exp(model.predict(x)[0])
-    write_config(output / "best_predicted.yaml", base, values,
-                 f"the predicted model of {scan_name}")
-    table.attrs["predicted"] = pd.Series(predicted, index=names)
-    table.attrs["predicted settings"] = values
-    pd.DataFrame({"value": values}).rename_axis("setting").to_csv(
-        output / "best_predicted.csv", float_format="%.4g")
-
-    at_edge = [name for name, u in zip(parameters, x)
-               if u < 0.02 or u > 0.98]
-    lines = ["", "Predicted model (docs/scoring.md):",
-             "  typical error of a predicted ratio (0.05 = 5 %):"]
-    lines += [f"    {name:24s}{error[name]:6.3f}" for name in names]
-    lines += ["  best predicted settings (best_predicted.yaml):"]
-    lines += [f"    {name:30s}{value:8.3g}" for name, value in values.items()]
-    lines += ["  their predicted ratios:"]
-    lines += [f"    {name:24s}{r:6.2f}" for name, r in zip(names, predicted)]
-    lines += [f"  predicted gap_weighted {model.gap_weighted(x)[0]:.3f}, "
-              f"best scanned {table.gap_weighted.iloc[0]:.3f}"]
-    if at_edge:
-        lines += ["  at the edge of their range, widen it in the next scan: "
-                  + ", ".join(at_edge)]
-    lines += ["  To check it: chromattice batch -c "
-              f"{output / 'best_predicted.yaml'} -n {n_nuclei}"]
-    return lines
 
 
 # Figures (PDF, in <scan>/score/)
@@ -425,3 +290,132 @@ def plot_check(model, checked, error, folder):
     figure.suptitle("Predicted model checked on points it did not see "
                     "(on the line = right; log scales)")
     save(figure, folder, "model_check")
+
+
+# Best settings, scanned or predicted
+
+def write_config(path, base, values, origin):
+    """A config ready for `chromattice batch`: the base with these values."""
+    config = point_config(base, {k: float(f"{v:.3g}")
+                                 for k, v in values.items()})
+    path.write_text(f"# Base config with the settings of {origin}\n"
+                    + yaml.safe_dump(config, sort_keys=False))
+
+
+def report_model(model, table, output, base, scan_name, n_nuclei):
+    """Save what the predicted model says; return the lines to print."""
+    parameters = model.parameters
+    names = model.names
+
+    effects = pd.DataFrame(model.effects(), index=list(parameters),
+                           columns=names)
+    effects.rename_axis("setting").to_csv(output / "effects.csv",
+                                          float_format="%.1f")
+    plot_effects(effects, output)
+
+    checked = model.cross_check()
+    miss = checked - model.log_ratio
+    miss[~np.isfinite(miss)] = np.nan  # a ratio of 0 cannot be predicted
+    error = pd.Series(np.sqrt(np.nanmean(miss ** 2, axis=0)), index=names)
+    pd.DataFrame({"prediction error": error}).rename_axis("ratio").to_csv(
+        output / "model_check.csv", float_format="%.4g")
+    plot_check(model, checked, error, output)
+
+    x = model.find_best()
+    values = from_unit(x[None], parameters).iloc[0]
+    predicted = np.exp(model.predict(x)[0])
+    write_config(output / "best_predicted.yaml", base, values,
+                 f"the predicted model of {scan_name}")
+    table.attrs["predicted"] = pd.Series(predicted, index=names)
+    table.attrs["predicted settings"] = values
+    pd.DataFrame({"value": values}).rename_axis("setting").to_csv(
+        output / "best_predicted.csv", float_format="%.4g")
+
+    at_edge = [name for name, u in zip(parameters, x)
+               if u < 0.02 or u > 0.98]
+    lines = ["", "Predicted model (docs/scoring.md):",
+             "  typical error of a predicted ratio (0.05 = 5 %):"]
+    lines += [f"    {name:24s}{error[name]:6.3f}" for name in names]
+    lines += ["  best predicted settings (best_predicted.yaml):"]
+    lines += [f"    {name:30s}{value:8.3g}" for name, value in values.items()]
+    lines += ["  their predicted ratios:"]
+    lines += [f"    {name:24s}{r:6.2f}" for name, r in zip(names, predicted)]
+    lines += [f"  predicted gap_weighted {model.gap_weighted(x)[0]:.3f}, "
+              f"best scanned {table.gap_weighted.iloc[0]:.3f}"]
+    if at_edge:
+        lines += ["  at the edge of their range, widen it in the next scan: "
+                  + ", ".join(at_edge)]
+    lines += ["  To check it: chromattice batch -c "
+              f"{output / 'best_predicted.yaml'} -n {n_nuclei}"]
+    return lines
+
+
+# The whole scan
+
+def score_scan(folder, experiment, workers, contact_nm=60,
+               resolution=10_000, viewpoint=None):
+    """Score every point of a scan, save tables, configs and figures."""
+    settings = yaml.safe_load((folder / "scan.yaml").read_text())
+    parameters = settings["parameters"]
+    points = pd.read_csv(folder / "points.csv", index_col="point")
+    output = folder / "score"
+    output.mkdir(exist_ok=True)
+    lines = [f"Scan {folder.name}: {len(points)} points (point 0 = base "
+             f"config), contacts closer than {contact_nm} nm, bins of "
+             f"{resolution} bp, compared with {experiment.name}"]
+    print(lines[0], flush=True)
+
+    with make_pool(workers) as pool:
+        results = list(pool.map(score_point, repeat(folder), points.index,
+                                repeat(str(experiment)), repeat(contact_nm),
+                                repeat(resolution), repeat(viewpoint)))
+    table = points.join(pd.DataFrame([r for r, _ in results],
+                                     index=points.index))
+    halves = pd.DataFrame([h for _, h in results], index=points.index)
+    if halves.empty:
+        raise ValueError(f"No point of {folder} has 2 nuclei yet")
+    names = list(halves.columns)  # the ratios
+    noise = find_noise(halves)
+    weight = add_gaps(table, noise)
+    table = table.sort_values("gap_weighted")
+    table.to_csv(output / "scores.csv", float_format="%.4g")
+    pd.DataFrame({"noise": noise, "weight in gap_weighted":
+                  weight / weight.sum()}).rename_axis("ratio").to_csv(
+        output / "noise.csv", float_format="%.4g")
+
+    lines += ["", "Noise of each ratio (how much it moves between two "
+              "halves of the nuclei, 0.05 = 5 %):"]
+    lines += [f"  {name:24s}{noise[name]:6.3f}" for name in names]
+    columns = ["nuclei", "gap", "gap_weighted"]
+    if viewpoint:
+        columns += ["viewpoint correlation", "viewpoint chromosome gap"]
+    rank = table.index.get_loc(0) + 1 if 0 in table.index else None
+    lines += ["", "Best points (gap: 0 = perfect, 0.1 = 10 % off):",
+              table[columns].head(10).to_string(float_format="%.3f")]
+    if rank:
+        lines += [f"Base config (point 0): rank {rank} of {len(table)}, "
+                  f"gap_weighted {table.gap_weighted[0]:.3f}"]
+
+    best = table.index[0]
+    base_config = settings["base"]
+    write_config(output / "best_scanned.yaml", base_config,
+                 points.loc[best], f"point {best} of {folder.name}")
+
+    set_style()
+    plot_noise(noise, output)
+    # The model needs more points than numbers to fit, with room to spare
+    model = None
+    if len(table) >= 3 * (1 + 2 * len(parameters)):
+        model = Model(points.loc[table.index], table[names], parameters,
+                      weight)
+        lines += report_model(model, table, output, base_config,
+                              folder.name, settings["nuclei"])
+    else:
+        lines += ["", "Too few points for the predicted model"]
+    plot_ratios(table, names, model, output)
+    plot_settings(table, parameters, model, output)
+
+    text = "\n".join(lines)
+    print("\n".join(lines[1:]))
+    (output / "summary.txt").write_text(text + "\n")
+    return table

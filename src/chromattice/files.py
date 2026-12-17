@@ -13,12 +13,6 @@ def nucleus_path(folder, seed):
     return folder / f"nucleus_{seed:04d}.h5"
 
 
-def read_config(path):
-    """Settings used to simulate a nucleus."""
-    with h5py.File(path) as file:
-        return yaml.safe_load(file.attrs["config"])
-
-
 def create_h5(path, config, seed, genome, lattice, geometry, loops):
     """Create the file and write all that does not change over time."""
     n_beads = len(genome.chromosome)
@@ -53,6 +47,12 @@ def create_h5(path, config, seed, genome, lattice, geometry, loops):
         "nucleolus_axes_nm": geometry.nucleolus_axes * bead_nm,
     })
     return file
+
+
+def read_config(path):
+    """Settings used to simulate a nucleus."""
+    with h5py.File(path) as file:
+        return yaml.safe_load(file.attrs["config"])
 
 
 def export_gsd(h5_path, gsd_path):

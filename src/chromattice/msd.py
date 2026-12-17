@@ -15,10 +15,10 @@ import numpy as np
 import pandas as pd
 
 from chromattice import engine
-from chromattice.compare import EXP, GRID, SIM, save, set_style
+from chromattice.figures import EXP, GRID, SIM, save, set_style
 from chromattice.files import read_config
-from chromattice.pool import make_pool
 from chromattice.genome import CHROMOSOMES, make_genome
+from chromattice.pool import make_pool
 from chromattice.simulate import make_engine, make_world
 
 REFERENCE = Path(__file__).with_name("herbert2017_msd.tsv")
@@ -26,6 +26,8 @@ REFERENCE = Path(__file__).with_name("herbert2017_msd.tsv")
 # telomeres slide along the wall much more freely than real ones.
 FIT_LOCI = ("Gr1", "Gr2", "Gr3")
 
+
+# Motion of the loci
 
 def read_reference():
     return pd.read_csv(REFERENCE, sep="\t", comment="#")
@@ -66,6 +68,8 @@ def msd_2d(track, lags):
     ]) * 2 / 3
 
 
+# Comparison with the experiment
+
 def fit_step(steps, msd, ref_time, ref_msd, ref_locus):
     """Step duration (s) that best puts the simulation on the measures.
 
@@ -97,6 +101,8 @@ def exponent(time, msd, start, end):
     return np.polyfit(np.log(time[keep]), np.log(msd[keep]), 1)[0]
 
 
+# Figure
+
 def plot_msd(table, ref, loci, folder):
     set_style()
     figure, axes = plt.subplots(1, len(loci), figsize=(7.5, 2.4),
@@ -114,6 +120,8 @@ def plot_msd(table, ref, loci, folder):
     axes[0].legend(frameon=False)
     save(figure, folder, "msd")
 
+
+# The whole measure
 
 def measure_msd(folder, output, n_nuclei, n_steps, every, workers):
     """Follow the loci of the reference in n_nuclei saved nuclei."""

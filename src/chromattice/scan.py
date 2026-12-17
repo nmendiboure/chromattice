@@ -31,6 +31,8 @@ from chromattice.pool import make_pool
 from chromattice.simulate import simulate
 
 
+# Settings of the points
+
 def read_settings(path):
     """Scan settings, with the base config read in."""
     settings = yaml.safe_load(path.read_text())
@@ -66,6 +68,17 @@ def from_unit(u, parameters):
     return pd.DataFrame(values)
 
 
+def base_values(base, parameters):
+    """Values of the varied settings in the base config: point 0."""
+    values = {}
+    for key in parameters:
+        part = base
+        for name in key.split("."):
+            part = part[name]
+        values[key] = float(part)
+    return pd.DataFrame(values, index=[0]).rename_axis("point")
+
+
 def make_points(settings):
     """Table of the drawn settings, one row per point, from point 1.
 
@@ -78,17 +91,6 @@ def make_points(settings):
     points = points.map(lambda v: float(f"{v:.3g}"))  # easier to read
     points.index = range(1, len(points) + 1)
     return points.rename_axis("point")
-
-
-def base_values(base, parameters):
-    """Values of the varied settings in the base config: point 0."""
-    values = {}
-    for key in parameters:
-        part = base
-        for name in key.split("."):
-            part = part[name]
-        values[key] = float(part)
-    return pd.DataFrame(values, index=[0]).rename_axis("point")
 
 
 def point_config(base, values):
@@ -104,6 +106,8 @@ def point_config(base, values):
         part[last] = float(value)
     return config
 
+
+# Folder of the scan
 
 def write_atomic(path, text):
     """Several nodes may write the same file at once: never half of it."""
@@ -162,6 +166,8 @@ def find_nuclei(folder, point, tar):
         nuclei[seed_of(path.name)] = path  # newer than the tar
     return nuclei
 
+
+# The whole scan
 
 def run_scan(settings_path, folder, shard, n_shards, workers):
     """Simulate this shard's part of the scan. Return the failed tasks.

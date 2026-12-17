@@ -94,6 +94,8 @@ def loosen_telomeres(nucleus, share):
     )
 
 
+# Energy
+
 @njit(inline="always")
 def distance(site_a, site_b, site_xyz):
     """Distance between two sites, in beads."""
@@ -126,6 +128,8 @@ def pair_energy(i, site_i, nucleus):
             energy += nucleus.loop_spring * (3 * stretch - 4.5)
     return energy
 
+
+# Moves
 
 @njit
 def run_steps(n_steps, nucleus, rng):

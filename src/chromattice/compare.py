@@ -10,8 +10,11 @@ from dataclasses import dataclass
 import cooler
 import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib.colors import LinearSegmentedColormap, LogNorm
+from matplotlib.colors import LogNorm
 
+from chromattice.figures import (
+    BLUE_RED, EXP, GRID, HIC, INK, SIM, save, set_style,
+)
 from chromattice.genome import (
     CHROMOSOMES, RDNA_CHROMOSOME, RDNA_END, RDNA_START,
 )
@@ -19,15 +22,6 @@ from chromattice.genome import (
 NAMES = list(CHROMOSOMES)
 BANDS_KB = (10, 20, 40, 80, 160, 320, 640, 1500)
 SIDE_OF_RDNA = 100_000  # bp, to count the contacts across the rDNA
-
-# Colors
-EXP, SIM = "#257de0", "#f47230"
-GRID, INK = "#e4e4e4", "#191919"
-# Empty bins (bad = NaN) are light grey
-HIC = plt.colormaps["YlOrBr"].with_extremes(bad="#efefef")  # yellow = few
-BLUE_RED = LinearSegmentedColormap.from_list(
-    "blue_red", ["#1757ac", "#257de0", "#efefef", "#ec4647", "#a82a2b"]
-).with_extremes(bad="#efefef")
 
 
 @dataclass
@@ -40,6 +34,8 @@ class Maps:
     start: np.ndarray       # bp
     resolution: int
 
+
+# The two maps
 
 def read_counts(path, resolution):
     """Raw contacts between the 16 chromosomes, and their bins."""
@@ -82,12 +78,6 @@ def balance(counts, good, n_rounds=200):
     return m * np.outer(bias, bias)
 
 
-def read_maps(sim_path, exp_path, resolution):
-    sim, bins = read_counts(sim_path, resolution)
-    exp, exp_bins = read_counts(exp_path, resolution)
-    return make_maps(sim, bins, exp, exp_bins, resolution)
-
-
 def make_maps(sim, bins, exp, exp_bins, resolution):
     # Keep the bins that exist in both maps (a short bin at the end of a
     # chromosome may be missing in one of them)
@@ -105,6 +95,14 @@ def make_maps(sim, bins, exp, exp_bins, resolution):
     return Maps(balance(sim, good), balance(exp, good), good, chromosome,
                 start, resolution)
 
+
+def read_maps(sim_path, exp_path, resolution):
+    sim, bins = read_counts(sim_path, resolution)
+    exp, exp_bins = read_counts(exp_path, resolution)
+    return make_maps(sim, bins, exp, exp_bins, resolution)
+
+
+# Comparison
 
 def find_ratios(maps):
     """Ratio simulation / experiment for each kind of contact."""
@@ -193,27 +191,6 @@ def contacts_by_distance(m, maps):
 
 # Figures
 
-def set_style():
-    plt.rcParams.update({
-        "font.size": 8,
-        "axes.titlesize": 9,
-        "axes.linewidth": 0.6,
-        "axes.edgecolor": "#9c9c9c",
-        "axes.spines.top": False,
-        "axes.spines.right": False,
-        "text.color": INK,
-        "lines.linewidth": 1.5,
-        "pdf.fonttype": 42,  # text stays text in Illustrator
-        "savefig.bbox": "tight",
-        "savefig.dpi": 200,
-    })
-
-
-def save(figure, folder, name):
-    figure.savefig(folder / f"{name}.pdf")
-    plt.close(figure)
-
-
 def label_chromosomes(ax, maps):
     first = np.searchsorted(maps.chromosome, range(len(NAMES) + 1))
     middle = (first[1:] + first[:-1]) / 2 - 0.5
@@ -297,6 +274,8 @@ def plot_chromosomes(maps, folder):
     bar.outline.set_visible(False)
     save(figure, folder, "chromosomes")
 
+
+# The whole comparison
 
 def compare(sim_path, exp_path, folder, resolution):
     """Print the ratios, save them with the figures."""

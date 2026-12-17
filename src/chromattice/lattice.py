@@ -25,6 +25,27 @@ N_BONDS = len(BONDS)
 CHAIN_END = N_BONDS
 
 
+class Lattice:
+    """Cubic box of sites around the nucleus. Each site has a number."""
+
+    def __init__(self, radius):
+        self.half = ceil(radius * BEAD) + 2  # radius is in beads
+        self.size = 2 * self.half
+        self.n_sites = self.size ** 3
+        # Site number = xyz @ strides (shifted so that it starts at 0)
+        self.strides = np.array([self.size ** 2, self.size, 1])
+        # Following a bond = adding bond_step to the site number
+        self.bond_step = BONDS @ self.strides
+
+        grid = np.indices((self.size,) * 3).reshape(3, -1).T
+        self.xyz = (grid - self.half).astype(np.int8)  # of every site
+
+    def site(self, xyz):
+        return (np.asarray(xyz) + self.half) @ self.strides
+
+
+# Moves of the beads
+
 def list_moves():
     """List the moves of a bead, knowing its bonds (before, after).
 
@@ -76,6 +97,8 @@ def list_symmetries():
 SYMMETRIES, BOND_MAP = list_symmetries()
 
 
+# Bending of the chain
+
 def bending_energies(stiffness):
     """Energy (kT) of each pair of consecutive bonds: 0 when aligned."""
     bends = stiffness * (1 - BONDS @ BONDS.T / 2)
@@ -85,22 +108,3 @@ def bending_energies(stiffness):
     energies = np.zeros((N_BONDS + 1, N_BONDS + 1))  # 0 at chain ends
     energies[:N_BONDS, :N_BONDS] = bends
     return energies
-
-
-class Lattice:
-    """Cubic box of sites around the nucleus. Each site has a number."""
-
-    def __init__(self, radius):
-        self.half = ceil(radius * BEAD) + 2  # radius is in beads
-        self.size = 2 * self.half
-        self.n_sites = self.size ** 3
-        # Site number = xyz @ strides (shifted so that it starts at 0)
-        self.strides = np.array([self.size ** 2, self.size, 1])
-        # Following a bond = adding bond_step to the site number
-        self.bond_step = BONDS @ self.strides
-
-        grid = np.indices((self.size,) * 3).reshape(3, -1).T
-        self.xyz = (grid - self.half).astype(np.int8)  # of every site
-
-    def site(self, xyz):
-        return (np.asarray(xyz) + self.half) @ self.strides

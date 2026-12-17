@@ -18,24 +18,25 @@ from chromattice.pool import make_pool
 RESOLUTIONS = (4_000, 5_000, 10_000, 20_000, 40_000)
 
 
-def count_contacts(path, contact_nm):
+def find_contacts(positions, contact_nm):
     """List the contacts of one nucleus, and in how many frames they exist.
 
+    positions: in nm, (frames, beads, 3).
     A pair of beads (i, j) is written as a single number: i * n_beads + j.
     """
-    with h5py.File(path) as file:
-        positions = file["positions"][:] * file.attrs["nm_per_unit"]
-    return find_contacts(positions, contact_nm)
-
-
-def find_contacts(positions, contact_nm):
-    """Same, from the positions in nm: (frames, beads, 3)."""
     n_beads = positions.shape[1]
     pairs = []
     for xyz in positions:
         i, j = cKDTree(xyz).query_pairs(contact_nm, output_type="ndarray").T
         pairs.append(i * n_beads + j)
     return np.unique(np.concatenate(pairs), return_counts=True)
+
+
+def count_contacts(path, contact_nm):
+    """Same, from the file of the nucleus."""
+    with h5py.File(path) as file:
+        positions = file["positions"][:] * file.attrs["nm_per_unit"]
+    return find_contacts(positions, contact_nm)
 
 
 def make_hic(folder, output, contact_nm, workers):
