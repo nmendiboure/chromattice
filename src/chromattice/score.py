@@ -166,13 +166,13 @@ def plot_noise(noise, folder):
 def plot_ratios(table, names, noise, folder):
     """Left: the ratios. Right: the two correlations. Every point in grey,
     the 10 best, the best one with its values."""
-    low, high = 0.5, 1.6  # ratios beyond are drawn on the edge
+    low, high = 0.5, 1.8  # ratios beyond are drawn on the edge
     correlations = ["correlation same chromosome",
                     "correlation different chromosomes"]
     best = table.index[0]
     rng = np.random.default_rng(0)
 
-    figure, axes = plt.subplots(1, 2, figsize=(7.5, 3.9), sharex=False,
+    figure, axes = plt.subplots(1, 2, figsize=(8, 3.9), sharex=False,
                                 width_ratios=(len(names), 2.4),
                                 layout="constrained")
     for ax, columns in zip(axes, (names, correlations)):

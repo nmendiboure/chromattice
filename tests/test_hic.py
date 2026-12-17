@@ -8,7 +8,9 @@ import numpy as np
 import pytest
 import yaml
 
-from chromattice.compare import balance, compare, find_ratios, read_maps
+from chromattice.compare import (
+    balance, compare, find_arms, find_ratios, read_maps,
+)
 from chromattice.hic import make_hic
 from chromattice.simulate import simulate_many
 
@@ -68,3 +70,16 @@ def test_compare_writes_its_results(folder, tmp_path):
     compare(path, path, tmp_path, 10_000)
     for name in ("ratios.txt", "maps.pdf", "distance.pdf", "chromosomes.pdf"):
         assert (tmp_path / name).exists()
+
+
+def test_arms_are_split_at_the_centromere_and_the_rdna(folder):
+    path = folder / "hic.mcool"
+    maps = read_maps(path, path, 10_000)
+    arm = find_arms(maps)
+    one = maps.chromosome == 0  # centromere of I: 151 kb
+    assert set(arm[one & (maps.start <= 140_000)]) == {0}
+    assert set(arm[one & (maps.start >= 160_000)]) == {1}
+    twelve = maps.chromosome == 11  # centromere 151 kb, rDNA 450-470 kb
+    assert set(arm[twelve & (maps.start >= 160_000)
+                   & (maps.start < 440_000)]) == {1}
+    assert set(arm[twelve & (maps.start >= 470_000)]) == {2}

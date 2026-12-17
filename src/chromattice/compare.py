@@ -21,6 +21,7 @@ from chromattice.genome import (
 
 NAMES = list(CHROMOSOMES)
 BANDS_KB = (10, 20, 40, 80, 160, 320, 640, 1500)
+ARMS_KB = (160, 640)    # distances to compare the arms of a chromosome
 SIDE_OF_RDNA = 100_000  # bp, to count the contacts across the rDNA
 # In the tables only, not in the gaps nor in the figures: too few contacts,
 # found in a few nuclei
@@ -107,6 +108,16 @@ def read_maps(sim_path, exp_path, resolution):
 
 # Comparison
 
+def find_arms(maps):
+    """Arm of each bin: 0 before the centromere, 1 after, 2 after the rDNA
+    (chromosome XII is cut there)."""
+    centromere = np.array([c for _, c in CHROMOSOMES.values()])
+    middle = maps.start + maps.resolution / 2
+    arm = (middle > centromere[maps.chromosome]).astype(int)
+    arm[(maps.chromosome == RDNA_CHROMOSOME) & (middle > RDNA_START)] = 2
+    return arm
+
+
 def find_ratios(maps):
     """Ratio simulation / experiment for each kind of contact."""
     i, j = np.triu_indices(len(maps.good), 1)
@@ -125,6 +136,14 @@ def find_ratios(maps):
         if low * 1000 >= 2 * maps.resolution:  # see balance()
             ratios[f"{low} - {high} kb"] = ratio(
                 cis & (kb >= low) & (kb < high))
+
+    # A band mixes contacts inside an arm and between the two arms: too many
+    # of one can hide too few of the other
+    arm = find_arms(maps)
+    far = cis & (kb >= ARMS_KB[0]) & (kb < ARMS_KB[1])
+    ratios["inside an arm"] = ratio(far & (arm[i] == arm[j]))
+    ratios["between the two arms"] = ratio(
+        far & (arm[i] == 0) & (arm[j] == 1))
     ratios["different chromosomes"] = ratio(~cis)
 
     # Contacts between special bins

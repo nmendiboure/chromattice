@@ -28,12 +28,17 @@ Ratio = contacts in the simulation / contacts in the experiment.
 | Ratio | Contacts counted |
 |---|---|
 | `20 - 40 kb` ... `640 - 1500 kb` | same chromosome, at this distance |
+| `inside an arm` | same arm of a chromosome, 160 to 640 kb apart |
+| `between the two arms` | one end on each side of the centromere, 160 to 640 kb apart |
 | `different chromosomes` | two different chromosomes |
 | `between centromeres` | centromeres of two chromosomes |
 | `between telomeres` | chromosome ends of two chromosomes |
 | `across the rDNA` | the two sides of the rDNA. In the tables only: too few contacts to count in the gaps |
 
 Every bin has the same total, so when a ratio goes up, others go down.
+
+**Known limit of the model:** too many contacts `inside an arm`, too few
+`between the two arms`. No setting corrects it.
 
 ## Correlations
 
