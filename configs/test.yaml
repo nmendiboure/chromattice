@@ -12,8 +12,8 @@ chromatin:
   stiffness_kt: 1.08        # cost of a bend, kT
 
 loops:                      # made by the cohesins
-  cohesins_per_mb: 25       # loops per Mb; 0 = no loops
-  active_sites: 0.56        # share of the Scc1 sites used in each nucleus
+  cohesins_per_mb: 25       # how many land and slide, per Mb; 0 = no loops
+  active_sites: 0.56        # share of the Scc1 peaks that are barriers
   spring_kt: 5              # strength, kT per bead^2
 
 nucleolus:
