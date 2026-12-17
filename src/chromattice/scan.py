@@ -41,30 +41,20 @@ def read_settings(path):
     return settings
 
 
-def to_unit(values, parameters):
-    """Values of the settings -> place in their range, from 0 to 1.
-
-    In log scale, each factor counts the same: 1 to 2 as much as 2 to 4.
-    """
-    u = {}
-    for name, (low, high, scale) in parameters.items():
-        if scale == "log":
-            u[name] = np.log(values[name] / low) / np.log(high / low)
-        elif scale == "linear":
-            u[name] = (values[name] - low) / (high - low)
-        else:
-            raise ValueError(f"{name}: scale is linear or log, not {scale}")
-    return pd.DataFrame(u)
-
-
 def from_unit(u, parameters):
-    """The reverse of to_unit. u: (points, settings), from 0 to 1."""
+    """Place in the ranges, from 0 to 1 -> values of the settings.
+
+    u: (points, settings). In log scale, each factor counts the same: 1 to
+    2 as much as 2 to 4.
+    """
     values = {}
     for k, (name, (low, high, scale)) in enumerate(parameters.items()):
         if scale == "log":
             values[name] = low * (high / low) ** u[:, k]
-        else:
+        elif scale == "linear":
             values[name] = low + (high - low) * u[:, k]
+        else:
+            raise ValueError(f"{name}: scale is linear or log, not {scale}")
     return pd.DataFrame(values)
 
 

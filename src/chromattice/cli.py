@@ -287,7 +287,7 @@ def score(args):
 def add_score(commands):
     cmd = commands.add_parser(
         "score", help="compare each point of a scan with a real map and "
-        "predict better settings, in <scan>/score/ (see docs/scoring.md)")
+        "find the best settings, in <scan>/score/ (see docs/scoring.md)")
     add_input(cmd, "folder made by `scan`")
     add_experiment(cmd)
     add_contact_nm(cmd)

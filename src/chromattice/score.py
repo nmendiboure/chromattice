@@ -1,8 +1,8 @@
 """Score a scan: compare each point with a real Hi-C map.
 
-Each point is compared as `chromattice compare` does (compare.py). Then
-the predicted model (model.py) guesses better settings. Everything goes to
-<scan>/score/; docs/scoring.md says what each number means.
+Each point is compared as `chromattice compare` does (compare.py).
+Everything goes to <scan>/score/; docs/scoring.md says what each number
+means.
 """
 
 import tarfile
@@ -14,15 +14,13 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import yaml
-from matplotlib.colors import TwoSlopeNorm
 
 from chromattice import compare
-from chromattice.figures import BLUE_RED, EXP, GRID, INK, SIM, save, set_style
+from chromattice.figures import GRID, INK, SIM, save, set_style
 from chromattice.genome import CHROMOSOMES
 from chromattice.hic import find_contacts
-from chromattice.model import Model
 from chromattice.pool import make_pool
-from chromattice.scan import find_nuclei, from_unit, open_tar, point_config
+from chromattice.scan import find_nuclei, open_tar, point_config
 
 # A ratio known better than 5 % does not weigh more than one known to 5 %
 NOISE_FLOOR = 0.05
@@ -113,7 +111,8 @@ def measure(sim, experiment, resolution, viewpoint=None):
 
 def score_point(folder, point, experiment, contact_nm, resolution,
                 viewpoint):
-    """Ratios of one point, and log(odd half / even half) of each ratio."""
+    """Ratios of one point, and log(odd half / even half) of each scored
+    ratio."""
     sim_odd, sim_even, n = read_point(folder, point, contact_nm, resolution)
     if n < 2:
         return {"nuclei": n}, {}
@@ -122,7 +121,8 @@ def score_point(folder, point, experiment, contact_nm, resolution,
     even = measure(sim_even, experiment, resolution)
     with np.errstate(divide="ignore", invalid="ignore"):
         halves = {name: np.log(odd[name] / even[name]) for name in odd
-                  if not name.startswith("correlation")}
+                  if not name.startswith("correlation")
+                  and name != compare.NOT_SCORED}
     return {"nuclei": n} | ratios, halves
 
 
@@ -163,43 +163,66 @@ def plot_noise(noise, folder):
     save(figure, folder, "noise")
 
 
-def plot_ratios(table, names, model, folder):
-    """Each ratio of every point (grey), the base, the best point and the
-    best predicted settings. Ratios beyond 1/2 or 2 are drawn on the edge."""
-    def edge(values):
-        return np.clip(np.nan_to_num(np.asarray(values, float), nan=1,
-                                     posinf=2, neginf=0.5), 0.5, 2)
-
-    figure, ax = plt.subplots(figsize=(6.5, 3.6), layout="constrained")
-    x = np.arange(len(names))
-    rng = np.random.default_rng(0)
-    jitter = rng.uniform(-0.25, 0.25, (len(table), len(names)))
-    ax.axhspan(0.8, 1.2, color=GRID, lw=0)
-    ax.axhline(1, color="#9c9c9c", lw=0.8)
-    ax.scatter((x + jitter).ravel(), edge(table[names]).ravel(), s=3,
-               color="#b9b9b9", lw=0, label="all the points")
-    if 0 in table.index:
-        ax.plot(x, edge(table.loc[0, names]), "o-", color=INK, ms=4,
-                label="base config (point 0)")
+def plot_ratios(table, names, noise, folder):
+    """Left: the ratios. Right: the two correlations. Every point in grey,
+    the 10 best, the best one with its values."""
+    low, high = 0.5, 1.6  # ratios beyond are drawn on the edge
+    correlations = ["correlation same chromosome",
+                    "correlation different chromosomes"]
     best = table.index[0]
-    ax.plot(x, edge(table.loc[best, names]), "s-", color=SIM, ms=4,
-            label=f"best point ({best})")
-    if model is not None:
-        ax.plot(x, edge(table.attrs["predicted"]), "^--", color=EXP, ms=4,
-                label="best predicted (not simulated)")
-    ax.set_xticks(x, names, rotation=45, ha="right")
-    ax.set_yscale("log", base=2)
-    ax.set_ylim(1 / 2, 2)
-    ax.set_yticks([0.5, 0.8, 1, 1.25, 2], ["0.5", "0.8", "1", "1.25", "2"])
-    ax.minorticks_off()
-    ax.set_ylabel("Simulation / experiment")
-    ax.set_title("Ratios of the points (grey band: within 20 %; beyond "
-                 "the frame: drawn on its edge)")
-    ax.legend(frameon=False, fontsize=7, loc="upper left", ncols=2)
+    rng = np.random.default_rng(0)
+
+    figure, axes = plt.subplots(1, 2, figsize=(7.5, 3.9), sharex=False,
+                                width_ratios=(len(names), 2.4),
+                                layout="constrained")
+    for ax, columns in zip(axes, (names, correlations)):
+        x = np.arange(len(columns))
+        values = table[columns].to_numpy(float)
+        if ax is axes[0]:
+            values = np.clip(values, low, high)
+        dx = rng.uniform(-0.25, 0.25, values.shape)
+        ax.scatter(x + dx, values, s=4, color="#c4c4c4", lw=0,
+                   label="all the points")
+        ax.scatter((x + dx)[1:10], values[1:10], s=12, color="#f9b998", lw=0,
+                   label="the next 9 best")
+        ax.plot(x, values[0], "s", color=SIM, ms=6, mec="white", mew=0.8,
+                zorder=4, label=f"best point ({best}), values on top")
+        # Values of the best point, in a row above the frame
+        for k, value in enumerate(table.loc[best, columns]):
+            ax.text(k, 1.02, f"{value:.2f}", ha="center", va="bottom",
+                    fontsize=7, transform=ax.get_xaxis_transform())
+        ax.set_xticks(x, [name.removeprefix("correlation ")
+                          for name in columns], rotation=45, ha="right",
+                      rotation_mode="anchor")
+        ax.set_xlim(-0.5, len(columns) - 0.5)
+        ax.tick_params(axis="x", length=0)
+
+    left, right = axes
+    x = np.arange(len(names))
+    left.axhspan(0.8, 1.2, color="#f3f3f3", lw=0, zorder=0)
+    left.axhline(1, color="#9c9c9c", lw=0.8, zorder=1)
+    # Noise of the ratios: the best point could move this much by chance
+    ratio = np.clip(table.loc[best, names].to_numpy(float), low, high)
+    spread = np.exp(noise[names].to_numpy())
+    left.vlines(x, ratio / spread, ratio * spread, color=SIM, lw=1.5,
+                zorder=3)
+    left.set_yscale("log")
+    left.set_ylim(low, high)
+    left.set_yticks([0.5, 0.8, 1, 1.2, 1.5], ["0.5", "0.8", "1", "1.2", "1.5"])
+    left.minorticks_off()
+    left.set_ylabel("Simulation / experiment")
+    left.set_title("Number of contacts (1 = as in real cells)", pad=16)
+    right.set_ylim(0, 1)
+    right.set_ylabel("Pearson correlation")
+    right.set_title("Places of contacts", pad=16)
+    right.grid(axis="y", color=GRID, lw=0.5)
+    right.set_axisbelow(True)
+    figure.legend(*left.get_legend_handles_labels(), frameon=False,
+                  fontsize=7, loc="outside lower center", ncols=4)
     save(figure, folder, "ratios")
 
 
-def plot_settings(table, parameters, model, folder):
+def plot_settings(table, parameters, folder):
     """gap_weighted of every point against each setting."""
     n = len(parameters)
     n_cols = min(n, 5)
@@ -211,14 +234,8 @@ def plot_settings(table, parameters, model, folder):
     for ax, (name, (low, high, scale)) in zip(axes.flat, parameters.items()):
         ax.scatter(table[name], table.gap_weighted, s=4, color="#b9b9b9",
                    lw=0)
-        if 0 in table.index:
-            ax.scatter(table.loc[0, name], table.gap_weighted[0], s=25,
-                       color=INK, zorder=3)
         ax.scatter(table.loc[best, name], table.gap_weighted[best], s=25,
                    marker="s", color=SIM, zorder=3)
-        if model is not None:
-            ax.axvline(table.attrs["predicted settings"][name], color=EXP,
-                       ls="--", lw=1)
         if scale == "log":
             ax.set_xscale("log")
             ticks = [low, np.sqrt(low * high), high]
@@ -235,64 +252,11 @@ def plot_settings(table, parameters, model, folder):
     for ax in axes[:, 0]:
         ax.set_ylabel("gap_weighted")
     figure.suptitle("Each point against each setting (lower = better). "
-                    "Black: base, orange: best point, blue: best predicted")
+                    "Orange: best point")
     save(figure, folder, "settings")
 
 
-def plot_effects(effects, folder):
-    figure, ax = plt.subplots(figsize=(7, 4.2), layout="constrained")
-    image = ax.imshow(effects, cmap=BLUE_RED, norm=TwoSlopeNorm(0, -30, 30))
-    ax.set_xticks(range(effects.shape[1]), effects.columns, rotation=45,
-                  ha="right")
-    ax.set_yticks(range(effects.shape[0]), effects.index)
-    ax.tick_params(length=0)
-    ax.spines[:].set_visible(False)
-    for i in range(effects.shape[0]):
-        for j in range(effects.shape[1]):
-            value = effects.iloc[i, j]
-            if abs(value) >= 3:
-                ax.text(j, i, f"{value:+.0f}", ha="center", va="center",
-                        fontsize=6, color="white" if abs(value) > 20 else INK)
-    ax.set_title("Change of each ratio (%) when a setting goes from the "
-                 "bottom to the top of its range")
-    bar = figure.colorbar(image, shrink=0.7, extend="both")
-    bar.outline.set_visible(False)
-    save(figure, folder, "effects")
-
-
-def plot_check(model, checked, error, folder):
-    """Measured ratio against the ratio predicted without that point."""
-    names = model.names
-    n_cols = 5
-    n_rows = -(-len(names) // n_cols)
-    figure, axes = plt.subplots(n_rows, n_cols,
-                                figsize=(2.2 * n_cols, 2.2 * n_rows),
-                                layout="constrained", squeeze=False)
-    for k, (ax, name) in enumerate(zip(axes.flat, names)):
-        measured = np.exp(model.log_ratio[:, k])
-        predicted = np.exp(checked[:, k])
-        ok = np.isfinite(measured) & np.isfinite(predicted) & (measured > 0)
-        ax.scatter(predicted[ok], measured[ok], s=4, color=SIM, lw=0)
-        low = min(predicted[ok].min(), measured[ok].min())
-        high = max(predicted[ok].max(), measured[ok].max())
-        ax.plot([low, high], [low, high], color=INK, lw=0.8)
-        ax.set_xscale("log")
-        ax.set_yscale("log")
-        ax.set_title(f"{name}\nerror {100 * error[name]:.0f} %", fontsize=7)
-        ax.grid(color=GRID, lw=0.5)
-        ax.set_axisbelow(True)
-    for ax in axes.flat[len(names):]:
-        ax.set_visible(False)
-    for ax in axes[-1]:
-        ax.set_xlabel("predicted")
-    for ax in axes[:, 0]:
-        ax.set_ylabel("measured")
-    figure.suptitle("Predicted model checked on points it did not see "
-                    "(on the line = right; log scales)")
-    save(figure, folder, "model_check")
-
-
-# Best settings, scanned or predicted
+# Best settings
 
 def write_config(path, base, values, origin):
     """A config ready for `chromattice batch`: the base with these values."""
@@ -300,54 +264,6 @@ def write_config(path, base, values, origin):
                                  for k, v in values.items()})
     path.write_text(f"# Base config with the settings of {origin}\n"
                     + yaml.safe_dump(config, sort_keys=False))
-
-
-def report_model(model, table, output, base, scan_name, n_nuclei):
-    """Save what the predicted model says; return the lines to print."""
-    parameters = model.parameters
-    names = model.names
-
-    effects = pd.DataFrame(model.effects(), index=list(parameters),
-                           columns=names)
-    effects.rename_axis("setting").to_csv(output / "effects.csv",
-                                          float_format="%.1f")
-    plot_effects(effects, output)
-
-    checked = model.cross_check()
-    miss = checked - model.log_ratio
-    miss[~np.isfinite(miss)] = np.nan  # a ratio of 0 cannot be predicted
-    error = pd.Series(np.sqrt(np.nanmean(miss ** 2, axis=0)), index=names)
-    pd.DataFrame({"prediction error": error}).rename_axis("ratio").to_csv(
-        output / "model_check.csv", float_format="%.4g")
-    plot_check(model, checked, error, output)
-
-    x = model.find_best()
-    values = from_unit(x[None], parameters).iloc[0]
-    predicted = np.exp(model.predict(x)[0])
-    write_config(output / "best_predicted.yaml", base, values,
-                 f"the predicted model of {scan_name}")
-    table.attrs["predicted"] = pd.Series(predicted, index=names)
-    table.attrs["predicted settings"] = values
-    pd.DataFrame({"value": values}).rename_axis("setting").to_csv(
-        output / "best_predicted.csv", float_format="%.4g")
-
-    at_edge = [name for name, u in zip(parameters, x)
-               if u < 0.02 or u > 0.98]
-    lines = ["", "Predicted model (docs/scoring.md):",
-             "  typical error of a predicted ratio (0.05 = 5 %):"]
-    lines += [f"    {name:24s}{error[name]:6.3f}" for name in names]
-    lines += ["  best predicted settings (best_predicted.yaml):"]
-    lines += [f"    {name:30s}{value:8.3g}" for name, value in values.items()]
-    lines += ["  their predicted ratios:"]
-    lines += [f"    {name:24s}{r:6.2f}" for name, r in zip(names, predicted)]
-    lines += [f"  predicted gap_weighted {model.gap_weighted(x)[0]:.3f}, "
-              f"best scanned {table.gap_weighted.iloc[0]:.3f}"]
-    if at_edge:
-        lines += ["  at the edge of their range, widen it in the next scan: "
-                  + ", ".join(at_edge)]
-    lines += ["  To check it: chromattice batch -c "
-              f"{output / 'best_predicted.yaml'} -n {n_nuclei}"]
-    return lines
 
 
 # The whole scan
@@ -360,8 +276,8 @@ def score_scan(folder, experiment, workers, contact_nm=60,
     points = pd.read_csv(folder / "points.csv", index_col="point")
     output = folder / "score"
     output.mkdir(exist_ok=True)
-    lines = [f"Scan {folder.name}: {len(points)} points (point 0 = base "
-             f"config), contacts closer than {contact_nm} nm, bins of "
+    lines = [f"Scan {folder.name}: {len(points)} points, "
+             f"contacts closer than {contact_nm} nm, bins of "
              f"{resolution} bp, compared with {experiment.name}"]
     print(lines[0], flush=True)
 
@@ -374,7 +290,7 @@ def score_scan(folder, experiment, workers, contact_nm=60,
     halves = pd.DataFrame([h for _, h in results], index=points.index)
     if halves.empty:
         raise ValueError(f"No point of {folder} has 2 nuclei yet")
-    names = list(halves.columns)  # the ratios
+    names = list(halves.columns)  # the scored ratios
     noise = find_noise(halves)
     weight = add_gaps(table, noise)
     table = table.sort_values("gap_weighted")
@@ -389,31 +305,17 @@ def score_scan(folder, experiment, workers, contact_nm=60,
     columns = ["nuclei", "gap", "gap_weighted"]
     if viewpoint:
         columns += ["viewpoint correlation", "viewpoint chromosome gap"]
-    rank = table.index.get_loc(0) + 1 if 0 in table.index else None
     lines += ["", "Best points (gap: 0 = perfect, 0.1 = 10 % off):",
               table[columns].head(10).to_string(float_format="%.3f")]
-    if rank:
-        lines += [f"Base config (point 0): rank {rank} of {len(table)}, "
-                  f"gap_weighted {table.gap_weighted[0]:.3f}"]
 
     best = table.index[0]
-    base_config = settings["base"]
-    write_config(output / "best_scanned.yaml", base_config,
+    write_config(output / "best_scanned.yaml", settings["base"],
                  points.loc[best], f"point {best} of {folder.name}")
 
     set_style()
     plot_noise(noise, output)
-    # The model needs more points than numbers to fit, with room to spare
-    model = None
-    if len(table) >= 3 * (1 + 2 * len(parameters)):
-        model = Model(points.loc[table.index], table[names], parameters,
-                      weight)
-        lines += report_model(model, table, output, base_config,
-                              folder.name, settings["nuclei"])
-    else:
-        lines += ["", "Too few points for the predicted model"]
-    plot_ratios(table, names, model, output)
-    plot_settings(table, parameters, model, output)
+    plot_ratios(table, names, noise, output)
+    plot_settings(table, parameters, output)
 
     text = "\n".join(lines)
     print("\n".join(lines[1:]))

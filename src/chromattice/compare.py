@@ -22,6 +22,9 @@ from chromattice.genome import (
 NAMES = list(CHROMOSOMES)
 BANDS_KB = (10, 20, 40, 80, 160, 320, 640, 1500)
 SIDE_OF_RDNA = 100_000  # bp, to count the contacts across the rDNA
+# In the tables only, not in the gaps nor in the figures: too few contacts,
+# found in a few nuclei
+NOT_SCORED = "across the rDNA"
 
 
 @dataclass
@@ -141,7 +144,7 @@ def find_ratios(maps):
     left = on_12 & (end <= RDNA_START) & (end > RDNA_START - SIDE_OF_RDNA)
     right = on_12 & (maps.start >= RDNA_END) & (
         maps.start < RDNA_END + SIDE_OF_RDNA)
-    ratios["across the rDNA"] = ratio(left[i] & right[j])
+    ratios[NOT_SCORED] = ratio(left[i] & right[j])
 
     correlations = {
         "same chromosome": np.corrcoef(sim[cis], exp[cis])[0, 1],
@@ -283,13 +286,16 @@ def compare(sim_path, exp_path, folder, resolution):
     ratios, correlations = find_ratios(maps)
 
     lines = ["Simulation / experiment (1 = perfect)"]
-    lines += [f"  {name:24s}{value:6.2f}" for name, value in ratios.items()]
+    lines += [f"  {name:24s}{value:6.2f}"
+              + ("  (not in the gap)" if name == NOT_SCORED else "")
+              for name, value in ratios.items()]
     lines += ["Correlation, Pearson (1 = perfect)"]
     lines += [f"  {name:24s}{value:6.2f}"
               for name, value in correlations.items()]
     # Same gap as `chromattice score`: mean |log(ratio)|, 0.1 = 10 % off
+    scored = [value for name, value in ratios.items() if name != NOT_SCORED]
     with np.errstate(divide="ignore"):
-        gap = np.mean(np.abs(np.log(list(ratios.values()))))
+        gap = np.mean(np.abs(np.log(scored)))
     lines += [f"Gap (0 = perfect, 0.1 = 10 % off){gap:15.3f}"]
     text = "\n".join(lines)
     print(text)

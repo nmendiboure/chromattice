@@ -4,6 +4,7 @@ import tarfile
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
 import yaml
 
@@ -151,3 +152,7 @@ def test_a_point_matches_its_own_map(settings_path, tmp_path):
     for name in ("scores.csv", "noise.csv", "summary.txt",
                  "best_scanned.yaml", "ratios.pdf", "settings.pdf"):
         assert (folder / "score" / name).exists()
+    # The rDNA ratio is in the table, but does not count in the gaps
+    assert "across the rDNA" in table
+    noise = pd.read_csv(folder / "score" / "noise.csv", index_col="ratio")
+    assert "across the rDNA" not in noise.index
