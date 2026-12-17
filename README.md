@@ -6,12 +6,11 @@ with a real one.
 
 | Documentation | |
 |---|---|
-| [docs/model.md](docs/model.md) | why a grid, FCC or BCC, the nucleus, the energies |
-| [docs/monte_carlo.md](docs/monte_carlo.md) | how beads move: Metropolis rule, seeds, pivots |
-| [docs/equilibrium.md](docs/equilibrium.md) | the start and the warmup: forgetting the starting position |
+| [docs/commands.md](docs/commands.md) | every command, its options, what it writes |
+| [docs/model.md](docs/model.md) | the nucleus, the chromosomes, the energies |
+| [docs/monte_carlo.md](docs/monte_carlo.md) | how beads move, from the start to the saved frames |
+| [docs/scoring.md](docs/scoring.md) | reading the comparison with a real Hi-C map |
 | [docs/msd.md](docs/msd.md) | how long one step lasts, in seconds |
-| [docs/parallel.md](docs/parallel.md) | many nuclei at once, on a PC and on the cluster |
-| [docs/scoring.md](docs/scoring.md) | `compare` and `score`: ratios, correlations, gaps, predicted model |
 
 ## Install
 
@@ -30,50 +29,17 @@ Check that it works (a few seconds):
 chromattice run -c configs/test.yaml
 ```
 
-## Commands
+## First use
 
-`chromattice <command> -h` lists the options of a command. The same letters
-mean the same thing everywhere:
+| Step | Command |
+|---|---|
+| 1. Simulate 100 nuclei | `chromattice batch -c configs/g2m_2kb.yaml -n 100` |
+| 2. Make their Hi-C map | `chromattice hic -i data/g2m_2kb` |
+| 3. Compare it with a real one | `chromattice compare -i data/g2m_2kb -e real_map.mcool` |
+| 4. Look at a nucleus in [OVITO](https://www.ovito.org) | `chromattice export -i data/g2m_2kb/nucleus_0001.h5` |
 
-| Option               | Meaning                                         |
-|----------------------|-------------------------------------------------|
-| `-c`, `--config`     | settings, YAML file (see `configs/`)            |
-| `-i`, `--input`      | what to read: a folder of nuclei, or one `.h5`  |
-| `-o`, `--output`     | where to write                                  |
-| `-e`, `--experiment` | real Hi-C map, `.mcool`                         |
-| `-n`, `--nuclei`     | how many nuclei                                 |
-| `-s`, `--seed`       | nucleus number                                  |
-| `-w`, `--workers`    | how many at a time (default: all the cores)     |
-
-### Nuclei on a PC
-
-| Command | Does | Writes |
-|---|---|---|
-| `chromattice run -c configs/g2m_2kb.yaml -s 1` | one nucleus, a few minutes | `data/g2m_2kb/nucleus_0001.h5` |
-| `chromattice batch -c configs/g2m_2kb.yaml -n 100` | 100 nuclei, all the cores | `data/g2m_2kb/nucleus_*.h5` |
-| `chromattice hic -i data/g2m_2kb` | their Hi-C map | `data/g2m_2kb/hic.mcool` |
-| `chromattice compare -i data/g2m_2kb -e real_map.mcool` | ratios simulation / experiment, figures | `data/g2m_2kb/compare/` |
-| `chromattice msd -i data/g2m_2kb` | duration of one step, from locus motion | `data/g2m_2kb/msd/` |
-| `chromattice export -i data/g2m_2kb/nucleus_0001.h5` | a file for [OVITO](https://www.ovito.org) (color by *Charge*: one color per chromosome) | `nucleus_0001.gsd` |
-| `chromattice mesh -c configs/g2m_2kb.yaml` | the sphere of the nucleus, to load in OVITO with the `.gsd`; needs [Blender](https://www.blender.org) (`blender` in the PATH) | `ressources/sphere_1000.obj` |
-
-Another seed gives another nucleus. If `batch` is stopped (Ctrl+C), run the
-same command again: finished nuclei are kept.
-
-### Search for the best settings (cluster)
-
-`configs/scan.yaml` lists the settings to vary and their ranges. Each
-*point* is one set of values; point 0 is the base config.
-
-| Command | Does | Writes |
-|---|---|---|
-| `chromattice scan -c configs/scan.yaml` | every point × every nucleus | `data/scan/point_0012/nucleus_0003.h5` |
-| `chromattice pack -i data/scan` | one uncompressed `.tar` per point, fast to copy | `data/scan/point_0012.tar` |
-| `chromattice score -i data/scan -e real_map.mcool` | compares every point, predicts better settings | `data/scan/score/` |
-
-On CC-IN2P3: `bash/in2p3/submit_scan.sh` runs `scan` on several nodes,
-then `pack`. Steps in [docs/parallel.md](docs/parallel.md); how to read
-`score/` in [docs/scoring.md](docs/scoring.md).
+The settings are in `configs/g2m_2kb.yaml`. All the commands:
+[docs/commands.md](docs/commands.md).
 
 ## Code
 
@@ -96,16 +62,16 @@ then `pack`. Steps in [docs/parallel.md](docs/parallel.md); how to read
 | `herbert2017_msd.tsv`      | locus motion in live cells                    |
 | `scan.py`                  | the points of a scan, simulated and packed    |
 | `score.py`                 | scores of a scan, tables and figures          |
-| `model.py`                 | predicted model: better settings from a scan  |
 | `cli.py`                   | the `chromattice` command                     |
 | `pool.py`                  | several processes, or one for debugging       |
 
-Schemas are in `img/` (SVG), with the script that draws them. Run the
-tests with `pytest`.
+| Elsewhere | |
+|---|---|
+| `tests/` | run them with `pytest` |
+| `.run/` | commands ready to use in PyCharm |
+| `bash/in2p3/` | scripts for the cluster |
+| `img/` | schemas, and the scripts that draw them |
 
-`python -m chromattice` works like `chromattice` (handy in an IDE). PyCharm
-finds a ready-made run configuration for each command in `.run/`. With
-`-w 1`, everything runs in one process, so a debugger stops at
-breakpoints. Not in `engine.py`, compiled by Numba: set the environment
-variable `NUMBA_DISABLE_JIT=1` to debug it, with `configs/test.yaml` (it gets
-100 to 1000 times slower).
+To debug: `-w 1` runs everything in one process. `engine.py` is compiled by
+Numba; set `NUMBA_DISABLE_JIT=1` to step into it, with `configs/test.yaml`
+(100 to 1000 times slower).

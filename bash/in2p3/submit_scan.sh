@@ -23,7 +23,7 @@
 #
 # Then copy the folder back (rsync -av) and score it on the PC:
 #   chromattice score -i scan2 -e real_map.mcool --viewpoint V:116167
-# See docs/parallel.md and docs/scoring.md.
+# See docs/commands.md and docs/scoring.md.
 
 set -euo pipefail
 

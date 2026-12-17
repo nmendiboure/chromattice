@@ -1,39 +1,26 @@
-# Time: how long is one step?
+# How long is one step?
 
-Monte Carlo has no clock: a step is "each bead tried to move once". To
-turn steps into seconds, we compare how far loci move in the simulation
-and in live cells.
+**1 step ≈ 0.11 ms** at 2 kb. The 900 000 steps of a nucleus are ~100 s of
+real time.
 
-## MSD
+Monte Carlo has no clock. `chromattice msd` finds this number by comparing
+how far DNA moves in the simulation and in live cells.
 
-The **mean square displacement** of a locus after a time t:
+## How
 
-MSD(t) = average of (position at t₀ + t − position at t₀)²
+The **MSD** (mean square displacement) says how far a place of the genome
+has moved after a time t, squared and averaged.
 
-It grows with t: fast at first, then slower, because the chain and the
-nucleus hold the locus back. Under a microscope only 2 of the 3 directions
-are seen: MSD 2D = ⅔ · MSD 3D.
-
-## Calibration (`chromattice msd`)
-
-1. Saved nuclei are restarted from their last frame, with many frames
-   (one every 50 steps), and 4 loci of chromosome IV are followed.
-2. Their MSD is computed, in µm², against the number of steps.
-3. The reference: the same loci in live cells (Herbert et al. 2017,
-   `src/chromattice/herbert2017_msd.tsv`).
-4. The step duration that puts the simulated curves on the measured ones
-   is the answer. The curves are compared in log, so that a 10 % gap
-   counts the same at 0.5 s and at 10 s.
-
-Result at 2 kb: **1 step ≈ 0.11 ms** (0.07 to 0.18 ms depending on the time
-scale used). A nucleus of 900 000 steps is then ~100 s of real time.
+1. Restart saved nuclei and follow 4 places of chromosome IV.
+2. Compute their MSD against the number of steps.
+3. Take the MSD of the same places in live cells (Herbert 2017), against
+   seconds.
+4. Find the step duration that puts the two sets of curves together.
 
 ## Limits
 
-- The simulated MSD rises less steeply than the measured one (exponent
-  ~0.5 against ~0.65). So the answer depends a little on the time scale:
-  `calibration.txt` gives it for short and long times.
-- The locus Gr4, 20 kb from a telomere, is left out of the fit: telomeres
-  slid along the wall too freely. The last 40 kb of each chromosome now
-  move 10 times less often (`telomeres.mobility`, `slow_kb`). This changes
-  the speed, not the equilibrium shapes.
+| Limit | Effect |
+|---|---|
+| The simulated MSD rises less steeply than the real one (t^0.5 against t^0.65) | 0.07 to 0.18 ms, depending on the times compared: see `calibration.txt` |
+| Telomeres slid too freely along the wall | the last 40 kb of each chromosome are slowed down 10 times (`telomeres.mobility`, `slow_kb`). Shapes do not change, only speed |
+| The place near a telomere (Gr4) | not used to find the number |
