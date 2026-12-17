@@ -15,7 +15,11 @@ cases = [
      [[.5, 0, .5], [-.5, 0, .5], [0, .5, .5], [0, -.5, .5], [.5, .5, 0], [-.5, -.5, 0],
       [.5, -.5, 0], [-.5, .5, 0]]),
 ]
-plt.rcParams.update({"font.size": 9, "svg.fonttype": "none"})
+# Text is drawn as shapes: it looks the same without Carlito installed.
+# DejaVu Sans is for the few signs that Carlito does not have.
+plt.rcParams.update({"font.size": 10.5, "svg.fonttype": "path",
+                     "font.family": ["Carlito", "DejaVu Sans"],
+                     "mathtext.fontset": "custom", "mathtext.rm": "Carlito"})
 fig = plt.figure(figsize=(9, 3.2))
 for k, (title, sites, origin, bonds) in enumerate(cases, 1):
     ax = fig.add_subplot(1, 3, k, projection="3d")
@@ -30,5 +34,5 @@ for k, (title, sites, origin, bonds) in enumerate(cases, 1):
     ax.set_title(title)
     ax.set_box_aspect((1, 1, 1)); ax.view_init(18, -60); ax.set_axis_off()
 fig.text(0.5, 0.02, "Orange: one site and the bonds to its neighbours that this cube shows "
-         "(the others are in the next cubes).", ha="center", fontsize=8)
+         "(the others are in the next cubes).", ha="center", fontsize=9.5)
 fig.savefig("img/lattices.svg", bbox_inches="tight")

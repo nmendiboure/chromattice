@@ -22,12 +22,25 @@ site: the chain can stretch and shrink a little.
 | Part | In the model |
 |---|---|
 | Nucleus | a sphere of radius 1 µm |
-| Beads | fill 4 % of the sphere (`density`), which makes them 37.5 nm wide |
-| SPB | on one side of the nucleus; holds the 16 centromeres at ~350 nm |
+| Beads | fill 6.85 % of the sphere (`density`), which makes them 45 nm wide |
+| SPB | on one side of the nucleus; holds the 16 centromeres at ~290 nm |
 | Nucleolus | on the other side, 30 % of the volume, closed to chromatin |
 | Telomeres | held near the wall |
 | rDNA | its ~150 repeats are not simulated: chromosome XII is cut in two there, and both cut ends are pulled into the nucleolus |
-| Cohesin loops | tie pairs of beads; drawn for each nucleus among real Scc1 peaks (Costantino 2020) |
+| Cohesin loops | tie pairs of beads, see below |
+
+## The loops
+
+![How cohesins make loops, in 4 steps](../img/loops.svg)
+
+| Setting | Meaning |
+|---|---|
+| `loops.active_sites` | share of the Scc1 peaks that are barriers in each nucleus. High peaks are drawn more often. Lower: larger loops |
+| `loops.cohesins_per_mb` | how many cohesins land and slide. Two between the same barriers make one loop |
+
+A **barrier** is a place where a cohesin is already bound. It stops the
+others, and makes no loop by itself. The Scc1 peaks come from a real
+experiment (Costantino 2020). Barriers too close to each other make no loop.
 
 ## The energies
 
@@ -48,6 +61,6 @@ two beads on one site (except two that follow each other).
 
 All the settings, with their units: [`configs/g2m_2kb.yaml`](../configs/g2m_2kb.yaml).
 
-**Stiffness.** κ = 1.84 gives a persistence length (the length over which
-the chain keeps its direction) of 49 nm, measured. The usual formula
-κ × bead size would say 69 nm: it is wrong on a grid.
+**Stiffness.** κ = 1.25 gives a persistence length (the length over which
+the chain keeps its direction) of 43 nm. The usual formula
+κ × bead size would say 56 nm: it is wrong on a grid.

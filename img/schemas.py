@@ -11,8 +11,12 @@ from matplotlib.patches import FancyArrowPatch
 
 OUT, EXT = "img", "svg"
 ORANGE, BLUE, INK, GRID, RED, GREY = "#f47230", "#257de0", "#191919", "#d6d6d6", "#ec4647", "#9c9c9c"
-plt.rcParams.update({"font.size": 9, "svg.fonttype": "none", "text.color": INK,
-                     "font.family": "DejaVu Sans"})
+# Text is drawn as shapes: it looks the same without Carlito installed.
+# DejaVu Sans is for the few signs that Carlito does not have.
+plt.rcParams.update({"font.size": 10.5, "svg.fonttype": "path",
+                     "font.family": ["Carlito", "DejaVu Sans"],
+                     "mathtext.fontset": "custom", "mathtext.rm": "Carlito",
+                     "text.color": INK})
 H = np.sqrt(3) / 2
 
 
@@ -63,9 +67,9 @@ notes = ["at random, among all the beads",
          "Metropolis rule, from the\nenergy change ΔE"]
 for n, ax in enumerate(axes):
     grid(ax, *lims)
-    ax.set_title(titles[n], fontsize=9)
+    ax.set_title(titles[n], fontsize=10.5)
     ax.text(0.5, -0.05, notes[n], transform=ax.transAxes, ha="center",
-            va="top", fontsize=8)
+            va="top", fontsize=9.5)
     sites = list(main)
     if n == 2:
         sites[k] = good
@@ -75,12 +79,12 @@ for n, ax in enumerate(axes):
     bead(ax, sites[k], ORANGE)
 ax = axes[1]
 bead(ax, good, ORANGE, face="white")
-ax.text(*xy(*good) + [-0.3, 0.05], "✓", color=ORANGE, fontsize=11,
+ax.text(*xy(*good) + [-0.3, 0.05], "✓", color=ORANGE, fontsize=12.5,
         ha="right", va="center")
 x, y = xy(*bad)
 ax.plot(x, y, "x", ms=9, mew=2, color=RED, zorder=5)
 ax.text(x, y - 0.3, "too far", color=RED,
-        fontsize=7, va="top", ha="center")
+        fontsize=8.5, va="top", ha="center")
 arrow(axes[1], (0, 0), good)
 arrow(axes[2], (0, 0), good)
 save(fig, "mc_move")
@@ -95,9 +99,9 @@ ax.plot(d, p, color=ORANGE, lw=2)
 for v in (1, 3):
     ax.plot(v, np.exp(-v), "o", color=ORANGE, ms=5)
     ax.annotate(f"{v} kT: {np.exp(-v):.0%}", (v, np.exp(-v)), xytext=(8, 8),
-                textcoords="offset points", fontsize=8)
-ax.text(-1.9, 1.07, "goes down: always", fontsize=8)
-ax.text(1.3, 0.62, "goes up: sometimes,\nwith chance e$^{-ΔE}$", fontsize=8)
+                textcoords="offset points", fontsize=9.5)
+ax.text(-1.8, 0.78, "goes down:\nalways", fontsize=9.5)
+ax.text(1.3, 0.62, "goes up: sometimes,\nwith chance e$^{-ΔE}$", fontsize=9.5)
 ax.axvline(0, color=GREY, lw=0.8)
 ax.set_xlim(-2, 5); ax.set_ylim(0, 1.2)
 ax.set_xlabel("ΔE = energy after − energy before (kT)")
@@ -122,16 +126,16 @@ fig, axes = plt.subplots(1, 2, figsize=(7, 2.6))
 for ax, sites, title in zip(axes, (before, after),
                             ("Before", "After: the end turned around the pivot")):
     grid(ax, *lims)
-    ax.set_title(title, fontsize=9)
+    ax.set_title(title, fontsize=10.5)
     if sites is after:
         chain(ax, before[k:], color=GREY, lw=1, ms=8, alpha=0.5, ls="--", face="white")
     chain(ax, sites[:k + 1])
     chain(ax, sites[k:], color=ORANGE)
     bead(ax, sites[k], INK, ms=13)
 for ax in axes:
-    ax.text(*xy(*before[k]) + [0, -0.62], "pivot", fontsize=8, ha="center")
+    ax.text(*xy(*before[k]) + [0, -0.62], "pivot", fontsize=9.5, ha="center")
 figure_note = ("The end keeps its shape, only the angle at the pivot changes. "
                "Accepted by the same Metropolis rule.")
-fig.text(0.5, 0.0, figure_note, ha="center", fontsize=8)
+fig.text(0.5, 0.0, figure_note, ha="center", fontsize=9.5)
 save(fig, "pivot")
 plt.close(fig)
