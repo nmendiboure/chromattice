@@ -24,7 +24,7 @@
 | `-e`, `--experiment` | real Hi-C map, `.mcool` |
 | `-w`, `--workers` | how many at the same time. Default: all the cores. `1`: for a debugger |
 
-The real map is in the SHERPA repository:
+The real map (`real_map.mcool` below) is in the repository:
 `resources/hicmap/AD265_AD266_S288c_1kb.mcool`.
 
 ## Simulate

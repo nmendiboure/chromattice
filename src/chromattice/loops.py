@@ -2,17 +2,17 @@
 
 Cohesins land anywhere on the DNA, then slide on both sides until a site
 where another cohesin blocks them. The possible sites are the Scc1 peaks of
-a real experiment (scc1_peaks.tsv), but each cell only uses some of them.
+a real experiment (resources/scc1_peaks.tsv), but each cell only uses some
+of them.
 """
-
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
+from chromattice.files import RESOURCES
 from chromattice.genome import CHROMOSOMES
 
-PEAKS_FILE = Path(__file__).with_name("scc1_peaks.tsv")
+PEAKS_FILE = RESOURCES / "scc1_peaks.tsv"
 MIN_SIZE = 3  # beads
 
 

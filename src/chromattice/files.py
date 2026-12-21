@@ -1,5 +1,7 @@
 """Result files: HDF5 to store a nucleus, GSD to look at it in OVITO."""
 
+from pathlib import Path
+
 import h5py
 import numpy as np
 import yaml
@@ -7,6 +9,9 @@ import yaml
 from chromattice import __version__
 from chromattice.genome import CHROMOSOMES, TYPE_NAMES
 from chromattice.lattice import BEAD
+
+# At the root of the repository: needs `pip install -e` (environment.yml)
+RESOURCES = Path(__file__).parents[2] / "resources"
 
 
 def nucleus_path(folder, seed):

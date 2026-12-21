@@ -7,7 +7,6 @@ curves on the measured ones is the answer.
 """
 
 from itertools import repeat
-from pathlib import Path
 
 import h5py
 import matplotlib.pyplot as plt
@@ -16,12 +15,12 @@ import pandas as pd
 
 from chromattice import engine
 from chromattice.figures import EXP, GRID, SIM, save, set_style
-from chromattice.files import read_config
+from chromattice.files import RESOURCES, read_config
 from chromattice.genome import CHROMOSOMES, make_genome
 from chromattice.pool import make_pool
 from chromattice.simulate import make_engine, make_world
 
-REFERENCE = Path(__file__).with_name("herbert2017_msd.tsv")
+REFERENCE = RESOURCES / "herbert2017_msd.tsv"
 # Gr4 is left out of the fit: it sits 20 kb from a telomere, and our
 # telomeres slide along the wall much more freely than real ones.
 FIT_LOCI = ("Gr1", "Gr2", "Gr3")
