@@ -103,7 +103,6 @@ def exponent(time, msd, start, end):
 # Figure
 
 def plot_msd(table, ref, loci, folder):
-    set_style()
     figure, axes = plt.subplots(1, len(loci), figsize=(WIDTH, 2.3),
                                 sharey=True, layout="constrained")
     for ax, (name, title) in zip(axes, loci.items()):
@@ -122,7 +121,8 @@ def plot_msd(table, ref, loci, folder):
 
 # The whole measure
 
-def measure_msd(folder, output, n_nuclei, n_steps, every, workers):
+def measure_msd(folder, output, n_nuclei, n_steps, every, workers,
+                plot_format="pdf"):
     """Follow the loci of the reference in n_nuclei saved nuclei."""
     paths = sorted(folder.glob("nucleus_*.h5"))[:n_nuclei]
     if not paths:
@@ -170,6 +170,7 @@ def measure_msd(folder, output, n_nuclei, n_steps, every, workers):
     centromere_bp = CHROMOSOMES["IV"][1]
     titles = {name: f"{name}, {abs(pos - centromere_bp) // 1000} kb from CEN"
               for name, pos in zip(names, loci.position)}
+    set_style(plot_format)
     plot_msd(table, ref, titles, output)
 
     lines = [f"1 step = {step_s * 1000:.3g} ms "

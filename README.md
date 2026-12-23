@@ -60,6 +60,7 @@ The settings are in `configs/g2m_2kb.yaml`. All the commands:
 | `hic.py`                   | the Hi-C map                                  |
 | `compare.py`               | comparison with a real map, figures           |
 | `figures.py`               | colors and style shared by the figures        |
+| `plot.py`                  | distance map of one nucleus                   |
 | `msd.py`                   | locus motion, duration of one step            |
 | `scan.py`                  | the points of a scan, simulated and packed    |
 | `score.py`                 | scores of a scan, tables and figures          |

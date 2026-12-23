@@ -6,6 +6,7 @@ declares its options. They are in the order of `chromattice --help`.
 
 import argparse
 import os
+import random
 import sys
 from pathlib import Path
 
@@ -14,8 +15,8 @@ from chromattice.genome import CHROMOSOMES
 from chromattice.mesh import make_sphere
 from chromattice.simulate import simulate, simulate_many
 
-# hic, compare, msd, scan, pack and score import their module only when
-# used: pandas is slow to load
+# The modules with pandas or matplotlib are imported only when used: they are
+# slow to load
 
 
 # Reading the arguments
@@ -75,13 +76,45 @@ def add_workers(cmd, what):
         "logical cores (with hyperthreading)")
 
 
+def add_ovito(cmd):
+    cmd.add_argument("-g", "--gsd", action="store_true",
+                     help="also write a GSD file for OVITO, as `export`")
+    cmd.add_argument("-m", "--mesh", action="store_true",
+                     help="also write the sphere of the nucleus, as `mesh` "
+                     "(needs Blender)")
+
+
+def add_plot_format(cmd, default="pdf", note="(default: pdf)"):
+    cmd.add_argument("--plot-format", choices=("pdf", "png"), default=default,
+                     help=f"format of the figures {note}")
+
+
 # Simulate nuclei
+
+def write_sphere(config, folder):
+    make_sphere(config["nucleus"]["radius_nm"], folder / "sphere.obj")
+
+
+def draw(paths, plot_format):
+    from chromattice.plot import plot_nucleus
+
+    for path in paths:
+        folder = plot_nucleus(path, plot_format)
+    print(f"Figures in {folder}")
+
 
 def run(args):
     folder = default_folder(args.config)
     output = args.output or nucleus_path(folder, args.seed)
-    simulate(load_config(args.config), args.seed, output)
+    config = load_config(args.config)
+    if args.mesh:  # first: without Blender, better to know it now
+        write_sphere(config, output.parent)
+    simulate(config, args.seed, output)
     print(f"Saved in {output}")
+    if args.gsd:
+        export_gsd(output, output.with_suffix(".gsd"))
+    if args.plot or args.plot_format:
+        draw([output], args.plot_format or "pdf")
 
 
 def add_run(commands):
@@ -91,13 +124,29 @@ def add_run(commands):
                      help="nucleus number: another seed, another nucleus "
                      "(default: %(default)s)")
     add_output(cmd, "data/<config>/nucleus_<seed>.h5")
+    cmd.add_argument("-p", "--plot", action="store_true",
+                     help="draw the distance map of this nucleus")
+    add_plot_format(cmd, None, "(default: pdf); turns --plot on")
+    add_ovito(cmd)
     cmd.set_defaults(function=run)
 
 
 def batch(args):
     folder = args.output or default_folder(args.config)
-    failed = simulate_many(load_config(args.config), args.nuclei, folder,
-                           args.workers)
+    config = load_config(args.config)
+    if args.mesh:
+        write_sphere(config, folder)
+    failed = simulate_many(config, args.nuclei, folder, args.workers)
+
+    paths = [nucleus_path(folder, seed) for seed in range(1, args.nuclei + 1)]
+    paths = [path for path in paths if path.exists()]  # not the failed ones
+    if args.gsd:
+        for path in paths:
+            export_gsd(path, path.with_suffix(".gsd"))
+    # Always the same ones: a batch run again does not pile up figures
+    shown = random.Random(0).sample(paths, min(args.plot, len(paths)))
+    if shown:
+        draw(shown, args.plot_format)
     if failed:
         sys.exit(f"Failed: {', '.join(failed)}")
     print(f"Saved in {folder}")
@@ -110,6 +159,11 @@ def add_batch(commands):
                      help="how many (seeds 1, 2, 3...)")
     add_output(cmd, "data/<config>/")
     add_workers(cmd, "nuclei")
+    cmd.add_argument("-p", "--plot", type=int, default=3, metavar="N",
+                     help="draw the distance map of N nuclei taken at random; "
+                     "0 = none (default: %(default)s)")
+    add_plot_format(cmd)
+    add_ovito(cmd)
     cmd.set_defaults(function=batch)
 
 
@@ -165,7 +219,7 @@ def compare(args):
 
     folder = args.input / "compare"
     compare(args.input / "hic.mcool", args.experiment, folder,
-            args.resolution)
+            args.resolution, args.plot_format)
     print(f"Saved in {folder}")
 
 
@@ -175,6 +229,7 @@ def add_compare(commands):
     add_input(cmd, "folder of the nuclei, with its hic.mcool")
     add_experiment(cmd)
     add_resolution(cmd)
+    add_plot_format(cmd)
     cmd.set_defaults(function=compare)
 
 
@@ -183,7 +238,7 @@ def msd(args):
 
     output = args.input / "msd"
     measure_msd(args.input, output, args.nuclei, args.steps, args.every,
-                args.workers)
+                args.workers, args.plot_format)
     print(f"Saved in {output}")
 
 
@@ -198,6 +253,7 @@ def add_msd(commands):
     cmd.add_argument("--every", type=int, default=50,
                      help="steps between two frames (default: %(default)s)")
     add_workers(cmd, "nuclei")
+    add_plot_format(cmd)
     cmd.set_defaults(function=msd)
 
 
@@ -250,7 +306,7 @@ def score(args):
 
     viewpoint = args.viewpoint and read_viewpoint(args.viewpoint)
     score_scan(args.input, args.experiment, args.workers, args.contact_nm,
-               args.resolution, viewpoint)
+               args.resolution, viewpoint, args.plot_format)
     print(f"Saved in {args.input / 'score'}")
 
 
@@ -266,18 +322,19 @@ def add_score(commands):
                      "from this place, e.g. V:116167 (the DNA break of "
                      "SHERPA)")
     add_workers(cmd, "points")
+    add_plot_format(cmd)
     cmd.set_defaults(function=score)
 
 
 # The command itself
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(prog="chromattice")
     commands = parser.add_subparsers(required=True)
     for add_command in (add_run, add_batch, add_export, add_mesh, add_hic,
                         add_compare, add_msd, add_scan, add_pack, add_score):
         add_command(commands)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
         args.function(args)
     except KeyboardInterrupt:

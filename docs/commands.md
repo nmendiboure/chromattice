@@ -23,6 +23,7 @@
 | `-o`, `--output` | where to write |
 | `-e`, `--experiment` | real Hi-C map, `.mcool` |
 | `-w`, `--workers` | how many at the same time. Default: all the cores. `1`: for a debugger |
+| `--plot-format` | figures in `pdf` (default) or `png`. For every command that draws: `run`, `batch`, `compare`, `msd`, `score` |
 
 The real map (`real_map.mcool` below) is in the repository:
 `resources/hicmap/AD265_AD266_S288c_1kb.mcool`.
@@ -38,18 +39,27 @@ The real map (`real_map.mcool` below) is in the repository:
 |---|---|---|
 | `-s`, `--seed` | `run` | nucleus number (default: 1). Another number, another nucleus |
 | `-n`, `--nuclei` | `batch` | how many nuclei, numbered 1, 2, 3... |
+| `-p`, `--plot` | `run` | draw the nucleus in `plots/nucleus_0001.pdf` (`--plot-format` alone does it too) |
+| `-p N`, `--plot N` | `batch` | draw N nuclei taken at random (default: 3, `0`: none) |
+| `-g`, `--gsd` | both | also write the `.gsd` of each nucleus, for OVITO |
+| `-m`, `--mesh` | both | also write `sphere.obj`, the sphere of the nucleus, for OVITO |
+
+The figure is a distance map: how far apart, in nm, two places of the genome
+are in this nucleus.
 
 Stopped with Ctrl+C? Run the same `batch` again: finished nuclei are kept.
 
 ## Look in 3D
+
+For nuclei already simulated (for new ones: `-g` and `-m` above).
 
 | Command | Writes |
 |---|---|
 | `chromattice export -i data/g2m_2kb/nucleus_0001.h5` | `nucleus_0001.gsd`, to open in [OVITO](https://www.ovito.org) |
 | `chromattice mesh -c configs/g2m_2kb.yaml` | `data/g2m_2kb/sphere.obj`, the sphere of the nucleus, to load with the `.gsd` |
 
-In OVITO, color by *Charge*: one color per chromosome. `mesh` needs
-[Blender](https://www.blender.org) (`blender` in the PATH).
+In OVITO, color by *Charge*: one color per chromosome. `mesh`
+and `-m` need [Blender](https://www.blender.org) (`blender` in the PATH).
 
 ## Compare with a real Hi-C map
 

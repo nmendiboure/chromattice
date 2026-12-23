@@ -13,7 +13,8 @@ import numpy as np
 from matplotlib.colors import LogNorm
 
 from chromattice.figures import (
-    BLUE_RED, EXP, GREY, GRID, HIC, INK, SIM, WIDTH, save, set_style,
+    BLUE_RED, EXP, GREY, GRID, HIC, INK, SIM, WIDTH, label_chromosomes, save,
+    set_style,
 )
 from chromattice.genome import (
     CHROMOSOMES, RDNA_CHROMOSOME, RDNA_END, RDNA_START,
@@ -215,18 +216,6 @@ def contacts_by_distance(m, maps):
 
 # Figures
 
-def label_chromosomes(ax, maps):
-    first = np.searchsorted(maps.chromosome, range(len(NAMES) + 1))
-    middle = (first[1:] + first[:-1]) / 2 - 0.5
-    for x in first[1:-1] - 0.5:
-        ax.axhline(x, color=GRID, lw=0.4)
-        ax.axvline(x, color=GRID, lw=0.4)
-    ax.set_xticks(middle, NAMES, rotation=90, fontsize=6)
-    ax.set_yticks(middle, NAMES, fontsize=6)
-    ax.tick_params(length=0)
-    ax.spines[:].set_visible(False)
-
-
 def plot_maps(maps, folder):
     figure, axes = plt.subplots(1, 2, figsize=(WIDTH, 3.7), layout="constrained")
     exp = maps.exp[maps.exp > 0]
@@ -238,7 +227,7 @@ def plot_maps(maps, folder):
         image = ax.imshow(np.maximum(m, norm.vmin), norm=norm, cmap=HIC,
                           interpolation="none")
         ax.set_title(title)
-        label_chromosomes(ax, maps)
+        label_chromosomes(ax, maps.chromosome)
     bar = figure.colorbar(image, ax=axes, shrink=0.7, extend="both")
     bar.set_label("Contacts (balanced)")
     bar.outline.set_visible(False)
@@ -301,7 +290,7 @@ def plot_chromosomes(maps, folder):
 
 # The whole comparison
 
-def compare(sim_path, exp_path, folder, resolution):
+def compare(sim_path, exp_path, folder, resolution, plot_format="pdf"):
     """Print the scores, save them with the figures."""
     maps = read_maps(sim_path, exp_path, resolution)
     ratios, correlations = find_ratios(maps)
@@ -323,7 +312,7 @@ def compare(sim_path, exp_path, folder, resolution):
 
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "summary.txt").write_text(text + "\n")
-    set_style()
+    set_style(plot_format)
     plot_maps(maps, folder)
     plot_distance(maps, folder)
     plot_chromosomes(maps, folder)

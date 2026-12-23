@@ -149,7 +149,7 @@ def add_gaps(table, noise):
     return weight
 
 
-# Figures (PDF, in <scan>/score/)
+# Figures, in <scan>/score/
 
 def plot_noise(noise, folder):
     figure, ax = plt.subplots(figsize=(4.5, 3), layout="constrained")
@@ -273,7 +273,7 @@ def write_config(path, base, values, origin):
 # The whole scan
 
 def score_scan(folder, experiment, workers, contact_nm, resolution,
-               viewpoint=None):
+               viewpoint=None, plot_format="pdf"):
     """Score every point of a scan, save tables, configs and figures."""
     settings = yaml.safe_load((folder / "scan.yaml").read_text())
     parameters = settings["parameters"]
@@ -316,7 +316,7 @@ def score_scan(folder, experiment, workers, contact_nm, resolution,
     write_config(output / "best_scanned.yaml", settings["base"],
                  points.loc[best], f"point {best} of {folder.name}")
 
-    set_style()
+    set_style(plot_format)
     plot_noise(noise, output)
     plot_ratios(table, names, noise, output)
     plot_settings(table, parameters, output)
