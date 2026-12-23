@@ -17,9 +17,9 @@
 #
 # Examples:
 #   ./submit_scan.sh scan2 100 0     # pilot: 1/100 of the scan on one node
-#                                    # (~1 h), gives the time per nucleus
+#                                    # (~20 min), gives the time per nucleus
 #   ./submit_scan.sh scan2 10        # then the whole scan on 10 nodes
-#                                    # (~8 h): the pilot nuclei are kept
+#                                    # (~2.5 h): the pilot nuclei are kept
 #
 # Then copy the folder back (rsync -av) and score it on the PC:
 #   chromattice score -i scan2 -e real_map.mcool --viewpoint V:116167

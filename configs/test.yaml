@@ -39,9 +39,9 @@ telomeres:
 # 1 step = each bead tries to move once, on average
 
 warmup:                           # forget the starting position, nothing is saved
-  free_telomeres_steps: 5_000     # 1. telomeres free, so the arms can turn
-  retie_telomeres_steps: 5_000    # 2. tied back to the wall little by little
-  equilibration_steps: 10_000     # 3. all the rules
+  soft_steps: 2_000               # 1. telomeres free, chains may overlap
+  tighten_steps: 10_000           # 2. back to the real rules, little by little
+  rigid_steps: 8_000              # 3. all the rules
   pivots_per_step: 50             # in the 3 phases: chain ends turned as a whole
 
 production:                       # after the warmup: no pivots, frames are saved

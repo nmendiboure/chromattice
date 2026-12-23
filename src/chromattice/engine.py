@@ -1,6 +1,6 @@
 """The Monte-Carlo engine: beads move at random, following the rules."""
 
-from math import exp, inf, isinf, sqrt
+from math import exp, inf, sqrt
 from typing import NamedTuple
 
 import numpy as np
@@ -12,6 +12,9 @@ from chromattice.lattice import (
 )
 
 TELOMERE_REACH = 1.6  # beads (60 nm at 2 kb)
+# Cost (kT) of two beads on one site, at the start and at the end of the
+# tightening (see soften). Then it is forbidden.
+SOFT_OVERLAP, HARD_OVERLAP = 0.1, 30
 
 
 class Nucleus(NamedTuple):
@@ -29,6 +32,7 @@ class Nucleus(NamedTuple):
     site_xyz: np.ndarray
     telomere_attraction: float
     loop_spring: float
+    overlap: float             # cost of two beads on one site, inf = forbidden
 
 
 def make_nucleus(sites, genome, lattice, site_energy, bending,
@@ -74,24 +78,33 @@ def make_nucleus(sites, genome, lattice, site_energy, bending,
         site_xyz=lattice.xyz,
         telomere_attraction=float(telomere_attraction),
         loop_spring=float(loop_spring),
+        overlap=inf,
     )
 
 
-def loosen_telomeres(nucleus, share):
-    """Same nucleus, its telomeres held at `share` of their strength (0-1).
+def soften(nucleus, strength):
+    """Same nucleus with softer rules, for the warmup. Strength: 0 to 1.
 
-    Wall spring and attraction are scaled, the friction is removed. The
-    positions are shared with the original: a move here is a move there.
+    0 = telomeres free, chains may overlap. 1 = telomeres held, overlaps
+    almost impossible. The positions are shared with the original: a move
+    here is a move there.
     """
     energy = nucleus.site_energy.copy()
     row = energy[TELOMERE]
     allowed = np.isfinite(row)
-    row[allowed] *= share
+    row[allowed] *= strength
     return nucleus._replace(
         site_energy=energy,
-        telomere_attraction=share * nucleus.telomere_attraction,
+        telomere_attraction=strength * nucleus.telomere_attraction,
         mobility=np.ones_like(nucleus.mobility),
+        overlap=SOFT_OVERLAP * (HARD_OVERLAP / SOFT_OVERLAP) ** strength,
     )
+
+
+def count_overlaps(nucleus):
+    """Beads on a taken site, besides neighbours of the same chain."""
+    count = nucleus.occupancy.astype(int)
+    return (count[count > 1] - 1).sum() - (nucleus.bond == 0).sum()
 
 
 # Energy
@@ -138,8 +151,9 @@ def run_steps(n_steps, nucleus, rng):
     Returns the share of tries that were accepted.
     """
     (site, bond, occupancy, bead_type, partner, mobility, _, site_energy,
-     bending, bond_step, _, _, _) = nucleus
+     bending, bond_step, _, _, _, overlap) = nucleus
     n_beads = len(site)
+    soft = overlap < inf
     accepted = 0
 
     for _ in range(n_steps * n_beads):
@@ -168,11 +182,15 @@ def run_steps(n_steps, nucleus, rng):
         # a bond equal to 0 means that bead i joins one of its neighbours.
         n_there = occupancy[new]
         joins = new_before == 0 or new_after == 0
-        if n_there > 1 or (n_there == 1 and not joins):
+        if not soft and (n_there > 1 or (n_there == 1 and not joins)):
             continue
 
         kind = bead_type[i]
         delta = site_energy[kind, new] - site_energy[kind, old]
+        if soft:  # other beads on the site, neighbours in the chain excepted
+            others = n_there - (new_before == 0) - (new_after == 0)
+            others -= occupancy[old] - 1 - (before == 0) - (after == 0)
+            delta += overlap * others
 
         # Moving bead i changes 3 angles: at beads i-1, i and i+1.
         # At a chain end the missing angles are worth 0.
@@ -210,10 +228,9 @@ def pivot_moves(n_tries, nucleus, rng):
     Returns the share of tries that were accepted.
     """
     (site, bond, occupancy, bead_type, partner, _, _, site_energy,
-     bending, _, site_xyz, _, _) = nucleus
+     bending, bond_step, _, _, _, overlap) = nucleus
     n_beads = len(site)
-    size = round(len(site_xyz) ** (1 / 3))
-    half = size // 2
+    soft = overlap < inf
     old_site = site.copy()
     new_site = site.copy()
     accepted = 0
@@ -240,30 +257,23 @@ def pivot_moves(n_tries, nucleus, rng):
             last = k - 1
             a, b = first + 1, k
 
-        # New sites, and their cost
-        rotation = SYMMETRIES[g]
+        # New sites and their cost, from the pivot outwards along the bonds
         delta = 0.0
-        for i in range(first, last + 1):
-            index = 0
-            for axis in range(3):
-                x = 0
-                for c in range(3):
-                    x += rotation[axis, c] * (
-                        int(site_xyz[site[i], c]) - int(site_xyz[site[k], c]))
-                x += int(site_xyz[site[k], axis]) + half
-                if x < 0 or x >= size:
-                    index = -1
-                    break
-                index = index * size + x
-            if index < 0:
+        new = site[k]
+        for m in range(last - first + 1):
+            if forward:
+                i = k + 1 + m
+                new += bond_step[BOND_MAP[g, bond[i]]]
+            else:
+                i = k - 1 - m
+                new -= bond_step[BOND_MAP[g, bond[i + 1]]]
+            energy = site_energy[bead_type[i], new]
+            if energy == inf:
                 delta = inf
                 break
-            new_site[i] = index
-            delta += (site_energy[bead_type[i], index]
-                      - site_energy[bead_type[i], site[i]])
-            if isinf(delta):
-                break
-        if isinf(delta):
+            new_site[i] = new
+            delta += energy - site_energy[bead_type[i], site[i]]
+        if delta == inf:
             continue
 
         # Only the angle at the pivot changes
@@ -274,14 +284,17 @@ def pivot_moves(n_tries, nucleus, rng):
             delta += bending[BOND_MAP[g, before], after]
         delta -= bending[before, after]
 
-        # New sites must be free. Two neighbours on one site (bond 0) stay
-        # together, that is allowed.
+        # New sites must be free, or cost more if the rules are soft. Two
+        # neighbours on one site (bond 0) stay together, that is allowed.
         for i in range(first, last + 1):
             occupancy[site[i]] -= 1
         free = True
         for i in range(first, last + 1):
             to_pivot = bond[i] if forward else bond[i + 1]
-            if to_pivot != 0 and occupancy[new_site[i]] != 0:
+            if soft:
+                delta += overlap * (occupancy[new_site[i]]
+                                    - occupancy[site[i]])
+            elif to_pivot != 0 and occupancy[new_site[i]] != 0:
                 free = False
                 break
 

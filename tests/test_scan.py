@@ -26,8 +26,8 @@ def settings_path(tmp_path):
     """A tiny scan: base + 4 points, x 3 nuclei, very short runs."""
     base = yaml.safe_load(CONFIG.read_text())
     base["warmup"] = {
-        "free_telomeres_steps": 0, "retie_telomeres_steps": 0,
-        "equilibration_steps": 0, "pivots_per_step": 0}
+        "soft_steps": 0, "tighten_steps": 0,
+        "rigid_steps": 0, "pivots_per_step": 0}
     base["production"] = {"frames": 2, "steps_per_frame": 100}
     (tmp_path / "base.yaml").write_text(yaml.safe_dump(base))
     settings = {

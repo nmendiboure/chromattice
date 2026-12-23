@@ -18,8 +18,8 @@ CONFIG = Path(__file__).parents[1] / "configs" / "test.yaml"
 def config():
     config = yaml.safe_load(CONFIG.read_text())
     config["warmup"] = {
-        "free_telomeres_steps": 0, "retie_telomeres_steps": 0,
-        "equilibration_steps": 0, "pivots_per_step": 0}
+        "soft_steps": 0, "tighten_steps": 0,
+        "rigid_steps": 0, "pivots_per_step": 0}
     config["production"] = {"frames": 2, "steps_per_frame": 100}
     return config
 

@@ -131,13 +131,13 @@ def far_beads_share_a_site(nucleus):
     return bool(np.any(same & (np.diff(order) != 1)))
 
 
-def test_loosen_telomeres():
+def test_soft_rules():
     nucleus, _ = small_nucleus(10, 1.84, telomere_mobility=0.1,
                                subtelomere_beads=2)
     nucleus.site_energy[TELOMERE] += 3  # a pull on the telomeres
     nucleus = nucleus._replace(telomere_attraction=2.0)
 
-    loose = engine.loosen_telomeres(nucleus, 0.25)
+    loose = engine.soften(nucleus, 0.25)
     finite = np.isfinite(nucleus.site_energy[TELOMERE])
     assert np.allclose(loose.site_energy[TELOMERE][finite], 0.75)
     assert np.isinf(loose.site_energy[TELOMERE][~finite]).all()
@@ -145,11 +145,13 @@ def test_loosen_telomeres():
     assert loose.telomere_attraction == 0.5
     assert (loose.mobility == 1).all() and nucleus.mobility.min() == 0.1
 
+    assert nucleus.overlap == np.inf and loose.overlap < 1
+
     # Same beads: moves made with the loose nucleus are seen by the other
     engine.run_steps(100, loose, np.random.default_rng(0))
     assert loose.site is nucleus.site
     # Fully loose: forbidden sites stay forbidden (0 * inf would be nan)
-    assert not np.isnan(engine.loosen_telomeres(nucleus, 0).site_energy).any()
+    assert not np.isnan(engine.soften(nucleus, 0).site_energy).any()
 
 
 def test_pivots_keep_the_chain_whole():
@@ -167,19 +169,25 @@ def test_pivots_keep_the_chain_whole():
     assert 0.05 < np.mean(shares) < 0.95
 
 
-def test_pivots_follow_boltzmann():
-    """4 beads: each set of 3 bonds must appear ~ exp(-energy)."""
+@pytest.mark.parametrize("cost", [np.inf, 0.5])
+def test_pivots_follow_boltzmann(cost):
+    """4 beads: each set of 3 bonds must appear ~ exp(-energy).
+
+    Overlaps are forbidden, or cost some energy when the rules are soft.
+    """
     stiffness = 1.84
     bend = bending_energies(stiffness)[:N_BONDS, :N_BONDS]
     b1, b2, b3 = np.indices((N_BONDS,) * 3)
-    expected = np.exp(-bend[b1, b2] - bend[b2, b3])
     p1, p2 = BONDS[b1], BONDS[b1] + BONDS[b2]
     p3 = p2 + BONDS[b3]
-    overlap = ((p2 == 0).all(-1) | (p3 == p1).all(-1) | (p3 == 0).all(-1))
-    expected[overlap] = 0
+    overlaps = ((p2 == 0).all(-1) + (p3 == p1).all(-1).astype(int)
+                + (p3 == 0).all(-1))
+    expected = np.exp(-bend[b1, b2] - bend[b2, b3])
+    expected *= np.exp(-cost) ** overlaps
     expected /= expected.sum()
 
     nucleus, _ = small_nucleus(4, stiffness)
+    nucleus = nucleus._replace(overlap=cost)
     rng = np.random.default_rng(1)
     n_samples = 300_000
     observed = np.zeros_like(expected)

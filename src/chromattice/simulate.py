@@ -15,27 +15,27 @@ from chromattice.start import place_chromosomes
 
 
 # The warmup goes by blocks of this many steps: beads one by one, then pivots.
-# While the telomeres are tied back, each block pulls harder than the last.
-WARMUP_BLOCK = 10_000
+# While the nucleus is tightened, each block is stiffer than the last.
+WARMUP_BLOCK = 2_000
 
 
 def cut_in_blocks(steps):
-    """25 000 -> [10 000, 10 000, 5 000]"""
+    """5 000 -> [2 000, 2 000, 1 000]"""
     full, rest = divmod(steps, WARMUP_BLOCK)
     return [WARMUP_BLOCK] * full + [rest] * (rest > 0)
 
 
 def plan_warmup(warmup):
-    """Blocks of the warmup: (steps, strength of the telomere rules).
+    """Blocks of the warmup: (steps, strength of the rules).
 
-    Strength: 0 = telomeres free, 1 = all the rules.
+    Strength: 0 = soft, 1 = almost rigid (see engine.soften), None = rigid.
     """
-    free = cut_in_blocks(warmup["free_telomeres_steps"])
-    retie = cut_in_blocks(warmup["retie_telomeres_steps"])
-    equilibration = cut_in_blocks(warmup["equilibration_steps"])
-    return ([(steps, 0) for steps in free]
-            + [(steps, k / len(retie)) for k, steps in enumerate(retie)]
-            + [(steps, 1) for steps in equilibration])
+    soft = cut_in_blocks(warmup["soft_steps"])
+    tighten = cut_in_blocks(warmup["tighten_steps"])
+    rigid = cut_in_blocks(warmup["rigid_steps"])
+    return ([(steps, 0) for steps in soft]
+            + [(steps, k / len(tighten)) for k, steps in enumerate(tighten, 1)]
+            + [(steps, None) for steps in rigid])
 
 
 def make_world(config):
@@ -99,17 +99,19 @@ def simulate(config, seed, output, verbose=True):
                       f"{accepted:.0%} of moves accepted", flush=True)
 
         for steps, strength in warmup:
-            # Telomeres let go at first, then tied back little by little:
-            # held at the wall, the arms would keep their starting layout.
+            # Soft rules at first, or the arms, held at the wall and stopped
+            # by the other chains, would keep their starting layout.
             current = nucleus
-            if strength < 1:
-                current = engine.loosen_telomeres(nucleus, strength)
+            if strength is not None:
+                current = engine.soften(nucleus, strength)
             advance(steps, current)
-            # Turn whole chain ends at once: the arms forget their starting
-            # layout ~10x faster than bead by bead. They jump over other
-            # chains, as if a topoisomerase let them through: bead by bead,
-            # chains stay tangled for very long.
+            # Turn whole chain ends at once: much faster than bead by bead
+            # to mix the arms, but not a real motion.
             engine.pivot_moves(steps * n_pivots, current, rng)
+
+        if engine.count_overlaps(nucleus):
+            raise RuntimeError("Chains still overlap after the warmup: "
+                               "add tighten_steps")
 
         for frame in range(n_frames):
             advance(steps_per_frame, nucleus)

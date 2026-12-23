@@ -24,8 +24,8 @@ def folder(tmp_path_factory):
     folder = tmp_path_factory.mktemp("data")
     config = yaml.safe_load(CONFIG.read_text())
     config["warmup"] = {
-        "free_telomeres_steps": 0, "retie_telomeres_steps": 0,
-        "equilibration_steps": 1000, "pivots_per_step": 0}
+        "soft_steps": 0, "tighten_steps": 0,
+        "rigid_steps": 1000, "pivots_per_step": 0}
     config["production"] = {"frames": 5, "steps_per_frame": 500}
     simulate_many(config, 2, folder, workers=2)
     make_hic(folder, folder / "hic.mcool", CONTACT_NM, workers=2)

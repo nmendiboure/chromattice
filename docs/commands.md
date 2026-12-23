@@ -104,7 +104,7 @@ your own paths in `bash/in2p3/submit_scan.sh`, then from that folder:
 
 | Step | Command |
 |---|---|
-| 1. Start the scan on 10 nodes (~8 h) | `./submit_scan.sh scan2 10` |
+| 1. Start the scan on 10 nodes (~2.5 h) | `./submit_scan.sh scan2 10` |
 | 2. Something failed? Same command: only the missing nuclei run | `./submit_scan.sh scan2 10` |
 | 3. Copy the result to the PC | `rsync -av <user>@cca.in2p3.fr:<scans folder>/scan2 <local folder>/` |
 | 4. Score it on the PC | `chromattice score -i <local folder>/scan2 -e real_map.mcool` |

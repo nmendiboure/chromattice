@@ -50,17 +50,18 @@ is the warmup.
 | Phase | Steps | What happens |
 |---|---|---|
 | Start | | chromosomes grow from the SPB side, each arm up or down at random |
-| Warmup 1 | 200 000 | telomeres free, so the arms can turn |
-| Warmup 2 | 200 000 | telomeres tied back to the wall, little by little |
-| Warmup 3 | 300 000 | all the rules |
+| Warmup 1, soft | 20 000 | telomeres free, chains may overlap: the arms mix very fast |
+| Warmup 2, tighten | 50 000 | telomeres pulled back to the wall, overlaps cost more and more |
+| Warmup 3, rigid | 50 000 | all the rules, no overlap |
 | Production | 200 000 | 20 frames, one every 10 000 steps |
 
 Settings: `warmup:` and `production:` in
 [`configs/g2m_2kb.yaml`](../configs/g2m_2kb.yaml). One nucleus takes a few
 minutes on one core.
 
-**Does it forget?** Yes: nuclei started with the two arms of each
-chromosome apart, or side by side, end up the same.
+**Does it forget?** Yes: on 60 nuclei, neither the direction of the arms
+nor the place of the chromosomes keeps any trace of the start. Without the
+soft phase, 700 000 steps were not enough.
 
 **More nuclei or more frames?** More nuclei: frames of one nucleus look
 alike.
@@ -70,8 +71,9 @@ alike.
 ![A pivot: the end of the chain turns around one bead](../img/pivot.svg)
 
 Bead by bead, a long arm turns very slowly. During the warmup, the engine
-also turns whole chain ends at once, with the same Metropolis rule. The
-arms forget the start in ~300 000 steps instead of ~2 million.
+also turns whole chain ends at once, with the same Metropolis rule. Most
+pivots fail because the end lands on another chain. In the soft phase it
+may: the arms forget the start in a few thousand steps.
 
 A pivot is not a real motion (the arm jumps through others), so there are
 none in the production.

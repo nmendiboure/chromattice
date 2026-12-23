@@ -108,17 +108,27 @@ def test_loops_are_closed(nucleus):
 
 def test_warmup_phases_follow_each_other():
     assert plan_warmup({
-        "free_telomeres_steps": 10_000, "retie_telomeres_steps": 20_000,
-        "equilibration_steps": 25_000,
-    }) == [(10_000, 0), (10_000, 0), (10_000, 0.5),
-           (10_000, 1), (10_000, 1), (5_000, 1)]
+        "soft_steps": 2000, "tighten_steps": 4000, "rigid_steps": 5000,
+    }) == [(2000, 0), (2000, 0.5), (2000, 1),
+           (2000, None), (2000, None), (1000, None)]
+
+
+def test_overlaps_are_never_saved(config, tmp_path):
+    """A nucleus not tightened is refused."""
+    config = config | {"warmup": {
+        "soft_steps": 2000, "tighten_steps": 0, "rigid_steps": 0,
+        "pivots_per_step": 50}}
+    path = tmp_path / "nucleus.h5"
+    with pytest.raises(RuntimeError, match="still overlap"):
+        simulate(config, 1, path)
+    assert not path.exists()
 
 
 def test_seed_decides_everything(config, tmp_path):
     config = config | {
         "warmup": config["warmup"] | {
-            "free_telomeres_steps": 0, "retie_telomeres_steps": 0,
-            "equilibration_steps": 100},
+            "soft_steps": 0, "tighten_steps": 0,
+            "rigid_steps": 100},
         "production": {"frames": 2, "steps_per_frame": 100}}
     last = []
     for k, seed in enumerate((1, 1, 2)):
