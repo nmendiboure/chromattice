@@ -1,6 +1,7 @@
 """Check that nuclei simulated in parallel are right, and kept."""
 
 import os
+import time
 from pathlib import Path
 
 import h5py
@@ -76,3 +77,11 @@ def test_one_worker_stays_in_this_process():
         assert list(pool.map(abs, [-1, 2])) == [1, 2]
         with pytest.raises(ZeroDivisionError):
             pool.submit(divmod, 1, 0).result()
+
+
+def test_ctrl_c_stops_the_jobs():
+    start = time.perf_counter()
+    with pytest.raises(KeyboardInterrupt), make_pool(2) as pool:
+        pool.submit(time.sleep, 60)
+        raise KeyboardInterrupt
+    assert time.perf_counter() - start < 30

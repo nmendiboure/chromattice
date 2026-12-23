@@ -1,7 +1,11 @@
 # How long is one step?
 
-**1 step ≈ 0.11 ms** at 2 kb. The 200 000 steps of production are ~22 s of
-real time (the warmup has pivots, which are not a real motion).
+**1 step ≈ 0.27 ms** with `configs/g2m_2kb.yaml`. The 200 000 steps of
+production are ~55 s of real time (the warmup has pivots, which are not a
+real motion).
+
+This number depends on the settings (0.10 ms with a less dense nucleus and
+other loops): run `chromattice msd` again when they change.
 
 Monte Carlo has no clock. `chromattice msd` finds this number by comparing
 how far DNA moves in the simulation and in live cells.
@@ -21,6 +25,6 @@ has moved after a time t, squared and averaged.
 
 | Limit | Effect |
 |---|---|
-| The simulated MSD rises less steeply than the real one (t^0.5 against t^0.65) | 0.07 to 0.18 ms, depending on the times compared: see `msd/summary.txt` |
+| The simulated MSD rises less steeply than the real one (t^0.4 against t^0.65) | 0.13 to 0.5 ms, depending on the times compared: see `msd/summary.txt` |
 | Telomeres slid too freely along the wall | the last 40 kb of each chromosome are slowed down 10 times (`telomeres.mobility`, `slow_kb`). Shapes do not change, only speed |
 | The place near a telomere (Gr4) | not used to find the number |

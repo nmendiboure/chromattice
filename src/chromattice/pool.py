@@ -5,6 +5,7 @@ import time
 from concurrent.futures import (
     Executor, Future, ProcessPoolExecutor, as_completed,
 )
+from contextlib import contextmanager
 
 
 class InProcess(Executor):
@@ -18,20 +19,25 @@ class InProcess(Executor):
             future.set_exception(error)
         return future
 
-    def terminate_workers(self):
-        pass
 
-
+@contextmanager
 def make_pool(workers):
     """workers processes in parallel, or this process alone if 1."""
     if workers == 1:
-        return InProcess()
+        yield InProcess()
+        return
     # One core per process: without this, NumPy starts as many threads as
     # cores in each process, and they slow each other down
     for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS",
                  "MKL_NUM_THREADS", "NUMBA_NUM_THREADS"):
         os.environ.setdefault(name, "1")
-    return ProcessPoolExecutor(workers)
+    with ProcessPoolExecutor(workers) as pool:
+        try:
+            yield pool
+        except KeyboardInterrupt:
+            # Ctrl+C: without this, the pool would finish all the jobs
+            pool.terminate_workers()
+            raise
 
 
 def run_jobs(function, jobs, workers):
@@ -44,18 +50,13 @@ def run_jobs(function, jobs, workers):
     with make_pool(workers) as pool:
         names = {pool.submit(function, *args): name
                  for name, args in jobs.items()}
-        try:
-            for done, job in enumerate(as_completed(names), 1):
-                name, error = names[job], job.exception()
-                minutes = (time.perf_counter() - start) / 60
-                each = minutes * min(workers, len(jobs)) / done
-                print(f"  {done}/{len(jobs)}  {name}: "
-                      f"{repr(error) if error else 'done'}  "
-                      f"({minutes:.1f} min, {each:.1f} min each)", flush=True)
-                if error:
-                    failed.append(name)
-        except KeyboardInterrupt:
-            # Ctrl+C: without this, the pool would finish all the jobs
-            pool.terminate_workers()
-            raise
+        for done, job in enumerate(as_completed(names), 1):
+            name, error = names[job], job.exception()
+            minutes = (time.perf_counter() - start) / 60
+            each = minutes * min(workers, len(jobs)) / done
+            print(f"  {done}/{len(jobs)}  {name}: "
+                  f"{repr(error) if error else 'done'}  "
+                  f"({minutes:.1f} min, {each:.1f} min each)", flush=True)
+            if error:
+                failed.append(name)
     return failed

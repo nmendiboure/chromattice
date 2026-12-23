@@ -138,8 +138,11 @@ def measure_msd(folder, output, n_nuclei, n_steps, every, workers,
     beads = genome.first[chromosome] + loci.position.to_numpy() // bead_bp
 
     with make_pool(workers) as pool:
-        tracks = list(pool.map(follow, paths, repeat(beads),
-                               repeat(n_steps), repeat(every)))
+        tracks = []
+        for track in pool.map(follow, paths, repeat(beads), repeat(n_steps),
+                              repeat(every)):
+            tracks.append(track)
+            print(f"  {len(tracks)}/{len(paths)} nuclei", flush=True)
 
     n_frames = len(tracks[0])
     lags = np.unique(np.geomspace(1, n_frames // 2, 60).astype(int))

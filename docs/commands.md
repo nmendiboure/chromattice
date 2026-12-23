@@ -84,7 +84,7 @@ What the numbers mean: [scoring.md](scoring.md).
 | Option | Meaning |
 |---|---|
 | `-n`, `--nuclei` | how many nuclei to restart (default: 40) |
-| `--steps` | length of each restart (default: 1 000 000) |
+| `--steps` | length of each restart (default: 200 000; longer gives the same answer) |
 | `--every` | steps between two frames (default: 50) |
 
 How it works: [msd.md](msd.md).
@@ -116,8 +116,9 @@ your own paths in `bash/in2p3/submit_scan.sh`, then from that folder:
 |---|---|
 | 1. Start the scan on 10 nodes (~2.5 h) | `./submit_scan.sh scan2 10` |
 | 2. Something failed? Same command: only the missing nuclei run | `./submit_scan.sh scan2 10` |
-| 3. Copy the result to the PC | `rsync -av <user>@cca.in2p3.fr:<scans folder>/scan2 <local folder>/` |
-| 4. Score it on the PC | `chromattice score -i <local folder>/scan2 -e real_map.mcool` |
+| 3. Copy the scores to the PC | `rsync -av <user>@cca.in2p3.fr:<scans folder>/scan2/score <local folder>/` |
 
-`pack` runs by itself at the end of the scan. To get the nuclei of one
-point back: `tar xf point_0012.tar`.
+`pack` and `score` run by themselves at the end of the scan. The nuclei stay
+on the cluster (~7 GB for a whole scan). To look at one point, copy its
+`point_0012.tar` and open it with `tar xf point_0012.tar`: `hic` and
+`compare` then work on the folder `point_0012`.

@@ -248,7 +248,7 @@ def add_msd(commands):
     add_input(cmd, "folder of the nuclei")
     cmd.add_argument("-n", "--nuclei", type=int, default=40,
                      help="how many to restart (default: %(default)s)")
-    cmd.add_argument("--steps", type=int, default=1_000_000,
+    cmd.add_argument("--steps", type=int, default=200_000,
                      help="length of each restart (default: %(default)s)")
     cmd.add_argument("--every", type=int, default=50,
                      help="steps between two frames (default: %(default)s)")

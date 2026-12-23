@@ -9,20 +9,21 @@
 #
 # Shard 0 does the first nuclei of every point, shard 1 the next ones...
 # When all the shards have stopped, a last job puts the nuclei of each point
-# in one file, point_0012.tar: a few big files copy much faster than many
-# small ones. If a shard fails or runs out of time, submit the same
-# command again: the nuclei already done (in the folders or the tars) are
-# kept. Raising `points` or `nuclei` in the yaml and submitting again adds
+# in one file, point_0012.tar (faster to copy than many small ones), then
+# scores the points, in score/. If a shard fails or runs out of time, submit
+# the same command again: the nuclei already done (in the folders or the
+# tars) are kept. Raising `points` or `nuclei` in the yaml and submitting again adds
 # the missing ones, to the same folder.
 #
 # Examples:
 #   ./submit_scan.sh scan2 100 0     # pilot: 1/100 of the scan on one node
-#                                    # (~20 min), gives the time per nucleus
+#                                    # (~20 min), gives the time per nucleus.
+#                                    # Too few nuclei to score: the last job
+#                                    # says so, and that is normal
 #   ./submit_scan.sh scan2 10        # then the whole scan on 10 nodes
 #                                    # (~2.5 h): the pilot nuclei are kept
 #
-# Then copy the folder back (rsync -av) and score it on the PC:
-#   chromattice score -i scan2 -e real_map.mcool --viewpoint V:116167
+# Then copy the scores back: rsync -av .../scan2/score . (a few files)
 # See docs/commands.md and docs/scoring.md.
 
 set -euo pipefail
