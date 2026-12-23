@@ -9,6 +9,7 @@ import yaml
 from chromattice import __version__
 from chromattice.genome import CHROMOSOMES, TYPE_NAMES
 from chromattice.lattice import BEAD
+from chromattice.trace import code_version
 
 # At the root of the repository: needs an editable install (`uv sync`)
 RESOURCES = Path(__file__).parents[2] / "resources"
@@ -54,6 +55,7 @@ def create_h5(path, config, seed, genome, lattice, geometry, loops):
     bead_nm = geometry.bead_nm
     file.attrs.update({
         "version": __version__,
+        "code": code_version(),
         "seed": seed,
         "config": yaml.safe_dump(config, sort_keys=False),
         "chromosome_names": list(CHROMOSOMES),

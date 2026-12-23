@@ -47,7 +47,25 @@ The real map (`real_map.mcool` below) is in the repository:
 The figure is a distance map: how far apart, in nm, two places of the genome
 are in this nucleus.
 
-Stopped with Ctrl+C? Run the same `batch` again: finished nuclei are kept.
+Stopped with Ctrl+C, or want more nuclei? Run `batch` again: finished nuclei
+are kept. After `-n 100`, `-n 200` simulates only the 100 missing ones.
+
+## Know where a result comes from
+
+| File | Says |
+|---|---|
+| `config.yaml` | the settings of the nuclei of this folder, ready for `-c` |
+| `batch.log` | every `batch`: date, signature, version of the code, nuclei kept and added |
+| `nucleus_0001.h5` | its own settings, seed and version of the code (attributes) |
+| `compare/summary.txt`, `msd/summary.txt` | how many nuclei, contact distance, signature, date |
+
+The **signature** (`3f2a90c1b7de`) sums up the settings and the version of
+chromattice. Same signature + same seed = same nucleus. Another signature:
+`batch` refuses to add nuclei to the folder, `hic` and `msd` refuse to mix
+them.
+
+You changed the code in a way that changes the nuclei? Raise the version in
+`src/chromattice/__init__.py` and `pyproject.toml`: the signature changes too.
 
 ## Look in 3D
 

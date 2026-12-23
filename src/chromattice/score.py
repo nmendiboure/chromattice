@@ -23,6 +23,7 @@ from chromattice.genome import CHROMOSOMES
 from chromattice.hic import find_contacts
 from chromattice.pool import make_pool
 from chromattice.scan import find_nuclei, open_tar, point_config
+from chromattice.trace import code_version, now
 
 # A ratio known better than 5 % does not weigh more than one known to 5 %
 NOISE_FLOOR = 0.05
@@ -282,8 +283,9 @@ def score_scan(folder, experiment, workers, contact_nm, resolution,
     output.mkdir(exist_ok=True)
     lines = [f"Scan {folder.name}: {len(points)} points, "
              f"contacts closer than {contact_nm} nm, bins of "
-             f"{resolution} bp, compared with {experiment.name}"]
-    print(lines[0], flush=True)
+             f"{resolution} bp, compared with {experiment.name}",
+             f"Scored: {now()}, {code_version()}"]
+    print("\n".join(lines), flush=True)
 
     with make_pool(workers) as pool:
         results = list(pool.map(score_point, repeat(folder), points.index,
@@ -321,6 +323,6 @@ def score_scan(folder, experiment, workers, contact_nm, resolution,
     plot_ratios(table, names, noise, output)
     plot_settings(table, parameters, output)
 
-    print("\n".join(lines[1:]))
+    print("\n".join(lines[2:]))
     (output / "summary.txt").write_text("\n".join(lines) + "\n")
     return table

@@ -19,6 +19,7 @@ from chromattice.files import RESOURCES, read_config
 from chromattice.genome import CHROMOSOMES, make_genome
 from chromattice.pool import make_pool
 from chromattice.simulate import make_engine, make_world
+from chromattice.trace import code_version, list_nuclei, now
 
 REFERENCE = RESOURCES / "herbert2017_msd.tsv"
 # Gr4 is left out of the fit: it sits 20 kb from a telomere, and our
@@ -124,9 +125,8 @@ def plot_msd(table, ref, loci, folder):
 def measure_msd(folder, output, n_nuclei, n_steps, every, workers,
                 plot_format="pdf"):
     """Follow the loci of the reference in n_nuclei saved nuclei."""
-    paths = sorted(folder.glob("nucleus_*.h5"))[:n_nuclei]
-    if not paths:
-        raise ValueError(f"No nucleus in {folder}")
+    paths, signature = list_nuclei(folder)
+    paths = paths[:n_nuclei]
     print(f"Following {len(paths)} nuclei for {n_steps} steps", flush=True)
 
     # Bead of each measured locus
@@ -176,7 +176,12 @@ def measure_msd(folder, output, n_nuclei, n_steps, every, workers,
     set_style(plot_format)
     plot_msd(table, ref, titles, output)
 
-    lines = [f"1 step = {step_s * 1000:.3g} ms "
+    lines = [f"# Simulation: {folder}, signature {signature}",
+             f"# {len(paths)} nuclei followed for {n_steps} steps, one frame "
+             f"every {every}",
+             f"# Experiment: {REFERENCE.name}",
+             f"# Measured: {now()}, {code_version()}", "",
+             f"1 step = {step_s * 1000:.3g} ms "
              f"({len(paths)} nuclei, {', '.join(FIT_LOCI)}, "
              f"{t_min:g}-{t_max:g} s)",
              f"  {short * 1000:.3g} ms if fitted below {3 * t_min:g} s, "

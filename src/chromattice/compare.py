@@ -19,6 +19,7 @@ from chromattice.figures import (
 from chromattice.genome import (
     CHROMOSOMES, RDNA_CHROMOSOME, RDNA_END, RDNA_START,
 )
+from chromattice.trace import code_version, now
 
 NAMES = list(CHROMOSOMES)
 BANDS_KB = (10, 20, 40, 80, 160, 320, 640, 1500)
@@ -297,12 +298,28 @@ def plot_chromosomes(maps, folder):
 
 # The whole comparison
 
+def describe(sim_path, exp_path, resolution):
+    """What is compared, for the top of summary.txt."""
+    map_ = cooler.Cooler(f"{sim_path}::resolutions/{resolution}")
+    info = map_.info.get("metadata") or {}  # written by `chromattice hic`
+    lines = [f"# Simulation: {sim_path}"]
+    lines += [f"#   {key}: {value}" for key, value in info.items()]
+    n_now = len(list(sim_path.parent.glob("nucleus_*.h5")))
+    if n_now and n_now != info.get("nuclei"):
+        lines += [f"# WARNING: the folder now has {n_now} nuclei, run "
+                  "`chromattice hic` again to use them all"]
+    return lines + [f"# Experiment: {exp_path}",
+                    f"# Bins: {resolution} bp",
+                    f"# Compared: {now()}, {code_version()}", ""]
+
+
 def compare(sim_path, exp_path, folder, resolution, plot_format="pdf"):
     """Print the scores, save them with the figures."""
     maps = read_maps(sim_path, exp_path, resolution)
     ratios, correlations = find_ratios(maps)
 
-    lines = ["Simulation / experiment (1 = perfect)"]
+    lines = describe(sim_path, exp_path, resolution)
+    lines += ["Simulation / experiment (1 = perfect)"]
     lines += [f"  {name:24s}{value:6.2f}"
               + ("  (not in the gap)" if name == NOT_SCORED else "")
               for name, value in ratios.items()]

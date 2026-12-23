@@ -56,6 +56,7 @@ The settings are in `configs/g2m_2kb.yaml`. All the commands:
 | `engine.py`                | the Monte Carlo moves                         |
 | `simulate.py`              | one nucleus, or many in parallel              |
 | `files.py`                 | HDF5 and GSD files                            |
+| `trace.py`                 | signature, version and date of the results    |
 | `mesh.py`                  | sphere of the nucleus for OVITO, with Blender |
 | `hic.py`                   | the Hi-C map                                  |
 | `compare.py`               | comparison with a real map, figures           |

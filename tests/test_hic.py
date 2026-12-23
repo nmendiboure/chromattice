@@ -1,5 +1,6 @@
 """Check the Hi-C map and its comparison with another map."""
 
+import shutil
 from pathlib import Path
 
 import cooler
@@ -72,6 +73,21 @@ def test_compare_writes_its_results(folder, tmp_path):
     compare(path, path, tmp_path, 10_000)
     for name in ("summary.txt", "maps.pdf", "distance.pdf", "chromosomes.pdf"):
         assert (tmp_path / name).exists()
+    summary = (tmp_path / "summary.txt").read_text()
+    assert "nuclei: 2\n" in summary
+    assert f"contact_nm: {CONTACT_NM}\n" in summary
+    assert "WARNING" not in summary
+
+
+def test_compare_warns_about_an_old_map(folder, tmp_path):
+    for path in folder.iterdir():
+        if path.is_file():
+            shutil.copy(path, tmp_path)
+    shutil.copy(folder / "nucleus_0001.h5", tmp_path / "nucleus_0003.h5")
+    path = tmp_path / "hic.mcool"
+    compare(path, path, tmp_path / "compare", 10_000)
+    summary = (tmp_path / "compare" / "summary.txt").read_text()
+    assert "WARNING: the folder now has 3 nuclei" in summary
 
 
 def test_arms_are_split_at_the_centromere_and_the_rdna(folder):

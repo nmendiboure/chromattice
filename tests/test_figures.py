@@ -31,7 +31,8 @@ def test_same_options_in_run_and_batch(tmp_path):
              for d in ("one", "many")]
     assert names[0] == {"nucleus_0001.h5", "nucleus_0001.gsd",
                         "nucleus_0001.png"}
-    assert len(names[1]) == 5  # 2 nuclei, 2 GSD, 1 figure
+    # 2 nuclei, 2 GSD, 1 figure, config.yaml, batch.log
+    assert len(names[1]) == 7
     assert sum(name.endswith(".pdf") for name in names[1]) == 1
 
 

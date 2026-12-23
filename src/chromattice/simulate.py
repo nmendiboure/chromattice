@@ -4,14 +4,16 @@ import time
 from functools import partial
 
 import numpy as np
+import yaml
 
 from chromattice import engine, rules
-from chromattice.files import create_h5, nucleus_path, read_config
+from chromattice.files import create_h5, nucleus_path
 from chromattice.genome import DNA, make_genome
 from chromattice.lattice import Lattice, bending_energies
 from chromattice.loops import draw_loops
 from chromattice.pool import run_jobs
 from chromattice.start import place_chromosomes
+from chromattice.trace import code_version, list_nuclei, now, signature
 
 
 # The warmup goes by blocks of this many steps: beads one by one, then pivots.
@@ -122,17 +124,39 @@ def simulate(config, seed, output, verbose=True):
 def simulate_many(config, n_nuclei, folder, workers):
     """Simulate nuclei 1 to n_nuclei in parallel. Return the failed ones.
 
-    Those already in the folder are kept: to resume, just run it again.
+    Those already in the folder are kept: to resume, or to add nuclei, just
+    run it again. The folder also gets config.yaml, the settings, and
+    batch.log, what each run did.
     """
+    ours = signature(config)
+    if any(folder.glob("nucleus_*.h5")):
+        _, theirs = list_nuclei(folder)
+        if theirs != ours:
+            # Never mix nuclei simulated with different settings
+            raise ValueError(
+                f"The nuclei of {folder} were made with other settings, or "
+                f"another version of chromattice (signature {theirs}, now "
+                f"{ours}): use another folder")
     todo = {}
     for seed in range(1, n_nuclei + 1):
         path = nucleus_path(folder, seed)
         if not path.exists():
             todo[f"nucleus {seed}"] = (config, seed, path)
-        elif read_config(path) != config:
-            # Never mix nuclei simulated with different settings
-            raise ValueError(f"{path} was made with other settings: "
-                             "delete it or use another folder")
-    print(f"{n_nuclei - len(todo)} nuclei already done, "
-          f"{len(todo)} to simulate, {workers} at a time", flush=True)
-    return run_jobs(partial(simulate, verbose=False), todo, workers)
+
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "config.yaml").write_text(
+        f"# Settings of these nuclei, signature {ours}\n"
+        + yaml.safe_dump(config, sort_keys=False))
+
+    def log(text):
+        print(text, flush=True)
+        with open(folder / "batch.log", "a") as file:
+            file.write(f"{now()}  {text}\n")
+
+    log(f"Signature {ours}, {code_version()}")
+    log(f"{n_nuclei} nuclei asked: {n_nuclei - len(todo)} already done, "
+        f"{len(todo)} to simulate, {workers} at a time")
+    try:
+        return run_jobs(partial(simulate, verbose=False), todo, workers)
+    finally:  # also after Ctrl+C
+        log(f"{len(list(folder.glob('nucleus_*.h5')))} nuclei in the folder")

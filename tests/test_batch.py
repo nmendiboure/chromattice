@@ -11,6 +11,7 @@ import yaml
 from chromattice.files import load_config, nucleus_path
 from chromattice.pool import make_pool
 from chromattice.simulate import simulate, simulate_many
+from chromattice.trace import signature
 
 CONFIG = Path(__file__).parents[1] / "configs" / "test.yaml"
 
@@ -46,6 +47,21 @@ def test_finished_nuclei_are_kept(config, tmp_path):
     simulate_many(config, 2, tmp_path, workers=1)
     assert first.stat().st_mtime_ns == date
     assert nucleus_path(tmp_path, 2).exists()
+    log = (tmp_path / "batch.log").read_text()
+    assert log.count(f"Signature {signature(config)}") == 2
+    assert "2 nuclei asked: 1 already done, 1 to simulate" in log
+    assert log.endswith("2 nuclei in the folder\n")
+    assert load_config(tmp_path / "config.yaml") == config
+
+
+def test_signature_changes_only_with_the_results(config):
+    first = signature(config)
+    config = dict(reversed(config.items()))  # another order
+    config["bead_bp"] = float(config["bead_bp"])
+    assert signature(config) == first
+    assert signature(config, "another version") != first
+    config["nucleus"]["density"] *= 1.01
+    assert signature(config) != first
 
 
 def test_settings_are_never_mixed(config, tmp_path):

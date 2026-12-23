@@ -13,6 +13,7 @@ from scipy.spatial import cKDTree
 from chromattice.files import read_config
 from chromattice.genome import CHROMOSOMES
 from chromattice.pool import make_pool
+from chromattice.trace import code_version, list_nuclei, now
 
 # Bin sizes of the .mcool, in bp (only the multiples of the bead size)
 RESOLUTIONS = (4_000, 5_000, 10_000, 20_000, 40_000)
@@ -41,12 +42,11 @@ def count_contacts(path, contact_nm):
 
 def make_hic(folder, output, contact_nm, workers):
     """Add up the contacts of all the nuclei of a folder, save as .mcool."""
-    paths = sorted(folder.glob("nucleus_*.h5"))
-    if not paths:
-        raise ValueError(f"No nucleus in {folder}")
+    paths, signature = list_nuclei(folder)
     print(f"Hi-C map of {len(paths)} nuclei", flush=True)
 
-    bead_bp = read_config(paths[0])["bead_bp"]
+    config = read_config(paths[0])
+    bead_bp = config["bead_bp"]
     sizes = pd.Series({f"chr{k}": length for k, (length, _)
                        in enumerate(CHROMOSOMES.values(), 1)})
     bins = cooler.binnify(sizes, bead_bp)  # 1 bin = 1 bead
@@ -65,7 +65,10 @@ def make_hic(folder, output, contact_nm, workers):
         "count": total[pair],
     })
 
-    info = {"nuclei": len(paths), "contact_nm": contact_nm}
+    # Written in the map, for `compare`
+    info = {"nuclei": len(paths), "frames": config["production"]["frames"],
+            "contact_nm": contact_nm, "signature": signature,
+            "made": f"{now()}, {code_version()}"}
     resolutions = [bead_bp] + [r for r in RESOLUTIONS
                                if r > bead_bp and r % bead_bp == 0]
     with tempfile.TemporaryDirectory() as tmp:
