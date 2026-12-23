@@ -59,6 +59,7 @@ The settings are in `configs/g2m_2kb.yaml`. All the commands:
 | `trace.py`                 | signature, version and date of the results    |
 | `mesh.py`                  | sphere of the nucleus for OVITO, with Blender |
 | `hic.py`                   | the Hi-C map                                  |
+| `bootstrap.py`             | noise: what other nuclei would have given     |
 | `compare.py`               | comparison with a real map, figures           |
 | `figures.py`               | colors and style shared by the figures        |
 | `plot.py`                  | distance map of one nucleus                   |

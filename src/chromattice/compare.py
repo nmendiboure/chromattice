@@ -8,17 +8,21 @@ docs/scoring.md.
 from dataclasses import dataclass
 
 import cooler
+import h5py
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 from matplotlib.colors import LogNorm
 
+from chromattice.bootstrap import draw_maps, stack_nuclei
 from chromattice.figures import (
     BLUE_RED, EXP, GREY, GRID, HIC, INK, SIM, WIDTH, label_chromosomes, save,
     set_style,
 )
 from chromattice.genome import (
-    CHROMOSOMES, RDNA_CHROMOSOME, RDNA_END, RDNA_START,
+    CHROMOSOMES, RDNA_CHROMOSOME, RDNA_END, RDNA_START, make_genome,
 )
+from chromattice.hic import nuclei_path, read_nuclei
 from chromattice.trace import code_version, now
 
 NAMES = list(CHROMOSOMES)
@@ -102,12 +106,6 @@ def make_maps(sim, bins, exp, exp_bins, resolution):
     good = has_data(sim) & has_data(exp) & ~in_rdna
     return Maps(balance(sim, good), balance(exp, good), good, chromosome,
                 start, resolution)
-
-
-def read_maps(sim_path, exp_path, resolution):
-    sim, bins = read_counts(sim_path, resolution)
-    exp, exp_bins = read_counts(exp_path, resolution)
-    return make_maps(sim, bins, exp, exp_bins, resolution)
 
 
 # Comparison
@@ -202,6 +200,42 @@ def from_viewpoint(maps, chromosome, position):
         ratio = np.delete(ratio, chromosome)
         # nan: no contact in both maps, nothing to compare
         return correlation, np.nanmean(np.abs(np.log(ratio)))
+
+
+# Noise
+
+def resample(contacts, bins, exp, exp_bins, resolution):
+    """Ratios and correlations of maps made with nuclei drawn at random
+    (see bootstrap.py): one row per draw."""
+    rows = []
+    for sim in draw_maps(contacts):
+        ratios, correlations = find_ratios(
+            make_maps(sim, bins, exp, exp_bins, resolution))
+        rows.append(ratios | {f"correlation {name}": value
+                              for name, value in correlations.items()})
+    return pd.DataFrame(rows)
+
+
+def find_gap(ratios):
+    """Mean |log(ratio)| of the scored ratios: 0 = perfect, 0.1 = 10 % off."""
+    with np.errstate(divide="ignore"):
+        return np.mean([abs(np.log(value)) for name, value in ratios.items()
+                        if name != NOT_SCORED])
+
+
+def read_contacts(sim_path, resolution):
+    """Contacts nucleus by nucleus behind this map, None if not there."""
+    path = nuclei_path(sim_path)
+    if not path.exists():
+        return None
+    map_ = cooler.Cooler(f"{sim_path}::resolutions/{resolution}")
+    info = map_.info.get("metadata") or {}
+    with h5py.File(path) as file:
+        if file.attrs["made"] != info.get("made"):  # not from the same `hic`
+            return None
+    genome = make_genome(info["bead_bp"])
+    return stack_nuclei(read_nuclei(path), genome.chromosome,
+                        genome.start_bp, resolution)
 
 
 def contacts_by_distance(m, maps):
@@ -310,27 +344,52 @@ def describe(sim_path, exp_path, resolution):
                   "`chromattice hic` again to use them all"]
     return lines + [f"# Experiment: {exp_path}",
                     f"# Bins: {resolution} bp",
-                    f"# Compared: {now()}, {code_version()}", ""]
+                    f"# Compared: {now()}, {code_version()}"]
 
 
 def compare(sim_path, exp_path, folder, resolution, plot_format="pdf"):
     """Print the scores, save them with the figures."""
-    maps = read_maps(sim_path, exp_path, resolution)
+    sim, bins = read_counts(sim_path, resolution)
+    exp, exp_bins = read_counts(exp_path, resolution)
+    maps = make_maps(sim, bins, exp, exp_bins, resolution)
     ratios, correlations = find_ratios(maps)
+    gap = find_gap(ratios)
+
+    contacts = read_contacts(sim_path, resolution)
+    noise = {}  # stays empty without the contacts of each nucleus
+    if contacts is not None and contacts.shape[0] > 1:
+        draws = resample(contacts, bins, exp, exp_bins, resolution)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            noise = np.log(draws[list(ratios)]).std().to_dict()
+        noise |= draws.filter(like="correlation ").std().to_dict()
+        noise["gap"] = draws[list(ratios)].apply(find_gap, axis=1).std()
+        # A perfect model with as many nuclei: only noise is left
+        floor = (draws[list(ratios)] / ratios).apply(find_gap, axis=1).mean()
 
     lines = describe(sim_path, exp_path, resolution)
+    if noise:
+        lines += ["# +/-: 1 standard deviation, if other nuclei had been "
+                  f"simulated ({len(draws)} draws)", ""]
+    else:
+        lines += ["# No +/-: run `chromattice hic` again, on 2 nuclei or "
+                  "more", ""]
     lines += ["Simulation / experiment (1 = perfect)"]
-    lines += [f"  {name:24s}{value:6.2f}"
-              + ("  (not in the gap)" if name == NOT_SCORED else "")
-              for name, value in ratios.items()]
+    for name, value in ratios.items():
+        lines += [f"  {name:24s}{value:6.2f}"
+                  + (f"  +/- {100 * noise[name]:4.1f} %" if noise else "")
+                  + ("  (not in the gap)" if name == NOT_SCORED else "")]
     lines += ["Correlation, Pearson (1 = perfect)"]
-    lines += [f"  {name:24s}{value:6.2f}"
-              for name, value in correlations.items()]
-    # Same gap as `chromattice score`: mean |log(ratio)|, 0.1 = 10 % off
-    scored = [value for name, value in ratios.items() if name != NOT_SCORED]
-    with np.errstate(divide="ignore"):
-        gap = np.mean(np.abs(np.log(scored)))
-    lines += [f"Gap (0 = perfect, 0.1 = 10 % off){gap:15.3f}"]
+    for name, value in correlations.items():
+        lines += [f"  {name:24s}{value:6.2f}"
+                  + (f"  +/- {noise[f'correlation {name}']:.3f}"
+                     if noise else "")]
+    # Same gap as `chromattice score`
+    lines += ["Gap (0 = perfect, 0.1 = 10 % off)",
+              f"  {'this simulation':23s}{gap:7.3f}"
+              + (f"  +/- {noise['gap']:.3f}" if noise else "")]
+    if noise:
+        lines += [f"  {'perfect model':23s}{floor:7.3f}  (only the noise of "
+                  f"{contacts.shape[0]} nuclei)"]
     text = "\n".join(lines)
     print(text)
 

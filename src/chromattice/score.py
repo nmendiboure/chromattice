@@ -16,10 +16,10 @@ import pandas as pd
 import yaml
 
 from chromattice import compare
+from chromattice.bootstrap import add_up, bin_starts, stack_nuclei
 from chromattice.figures import (
     GREY, GRID, INK, LIGHT_GREY, NEXT_BEST, SIM, WIDTH, save, set_style,
 )
-from chromattice.genome import CHROMOSOMES
 from chromattice.hic import find_contacts
 from chromattice.pool import make_pool
 from chromattice.scan import find_nuclei, open_tar, point_config
@@ -27,15 +27,10 @@ from chromattice.trace import code_version, now
 
 # A ratio known better than 5 % does not weigh more than one known to 5 %
 NOISE_FLOOR = 0.05
+N_BEST = 10  # points shown in the summary, with their noise
 
 
 # Contacts of the simulated nuclei
-
-def bin_starts(resolution):
-    """First bin of each chromosome, and the number of bins at the end."""
-    n_bins = [-(-length // resolution) for length, _ in CHROMOSOMES.values()]
-    return np.concatenate([[0], np.cumsum(n_bins)])
-
 
 def bin_table(resolution):
     """The bins, as compare.py wants them."""
@@ -49,40 +44,23 @@ def bin_table(resolution):
     })
 
 
-def bin_contacts(file, contact_nm, resolution):
-    """Contacts of one nucleus between bins: (pair of bins, count).
-
-    A pair of bins (i <= j) is written as one number: i * n_bins + j.
-    file: path of a .h5, or the same file opened from a tar.
-    """
-    with h5py.File(file) as h5:
-        positions = h5["positions"][:] * h5.attrs["nm_per_unit"]
-        bead_bin = (bin_starts(resolution)[h5["chromosome"][:]]
-                    + h5["start_bp"][:] // resolution)
-    pair, count = find_contacts(positions, contact_nm)
-    n_beads, n_bins = len(bead_bin), bin_starts(resolution)[-1]
-    bins = bead_bin[pair // n_beads] * n_bins + bead_bin[pair % n_beads]
-    total = np.bincount(bins, weights=count, minlength=n_bins ** 2)
-    pair = np.flatnonzero(total)
-    return pair, total[pair]
-
-
 def read_point(folder, point, contact_nm, resolution):
-    """Contacts of one point, as two (bins, bins) matrices: the 1st, 3rd,
-    5th... nuclei, and the 2nd, 4th... And the number of nuclei."""
-    n_bins = bin_starts(resolution)[-1]
-    halves = np.zeros((2, n_bins * n_bins))
+    """Contacts of one point between bins, one row per nucleus (see
+    bootstrap.stack_nuclei). None below 2 nuclei: nothing to compare."""
+    contacts = []
     with open_tar(folder, point) as tar:
         nuclei = find_nuclei(folder, point, tar)
-        for k, seed in enumerate(sorted(nuclei)):
+        if len(nuclei) < 2:
+            return None
+        for seed in sorted(nuclei):
             file = nuclei[seed]
             if isinstance(file, tarfile.TarInfo):
                 file = tar.extractfile(file)
-            pair, count = bin_contacts(file, contact_nm, resolution)
-            halves[k % 2, pair] += count
-    m = halves.reshape(2, n_bins, n_bins)  # i <= j only
-    m += np.triu(m, 1).transpose(0, 2, 1)
-    return m[0], m[1], len(nuclei)
+            with h5py.File(file) as h5:
+                positions = h5["positions"][:] * h5.attrs["nm_per_unit"]
+                chromosome, start_bp = h5["chromosome"][:], h5["start_bp"][:]
+            contacts.append(find_contacts(positions, contact_nm))
+    return stack_nuclei(contacts, chromosome, start_bp, resolution)
 
 
 # Comparison with the experiment
@@ -95,7 +73,7 @@ def read_experiment(path, resolution):
 def measure(sim, experiment, resolution, viewpoint=None):
     """Ratios simulation / experiment of this map, and correlations.
 
-    sim: (bins, bins) contacts of the nuclei, from read_point.
+    sim: (bins, bins) contacts of the nuclei.
     viewpoint: (chromosome from 0, bp), to add how the genome looks from
     there (see compare.from_viewpoint).
     """
@@ -116,17 +94,25 @@ def score_point(folder, point, experiment, contact_nm, resolution,
                 viewpoint):
     """Ratios of one point, and log(odd half / even half) of each scored
     ratio."""
-    sim_odd, sim_even, n = read_point(folder, point, contact_nm, resolution)
-    if n < 2:
-        return {"nuclei": n}, {}
-    ratios = measure(sim_odd + sim_even, experiment, resolution, viewpoint)
-    odd = measure(sim_odd, experiment, resolution)
-    even = measure(sim_even, experiment, resolution)
+    contacts = read_point(folder, point, contact_nm, resolution)
+    if contacts is None:
+        return {}, {}
+    ratios = measure(add_up(contacts), experiment, resolution, viewpoint)
+    odd = measure(add_up(contacts[::2]), experiment, resolution)
+    even = measure(add_up(contacts[1::2]), experiment, resolution)
     with np.errstate(divide="ignore", invalid="ignore"):
         halves = {name: np.log(odd[name] / even[name]) for name in odd
                   if not name.startswith("correlation")
                   and name != compare.NOT_SCORED}
-    return {"nuclei": n} | ratios, halves
+    return {"nuclei": contacts.shape[0]} | ratios, halves
+
+
+def resample_point(folder, point, experiment, contact_nm, resolution):
+    """Ratios of one point with other nuclei, one row per draw."""
+    contacts = read_point(folder, point, contact_nm, resolution)
+    return compare.resample(contacts, bin_table(resolution),
+                            *read_experiment(experiment, resolution),
+                            resolution)
 
 
 def find_noise(halves):
@@ -140,7 +126,8 @@ def find_noise(halves):
 
 
 def add_gaps(table, noise):
-    """Add gap and gap_weighted: how far the ratios are from 1."""
+    """Add gap and gap_weighted: how far the ratios are from 1.
+    Return the weight of each ratio."""
     with np.errstate(divide="ignore"):
         off = np.log(table[noise.index]).abs()  # 0.1 = 10 % off
     weight = 1 / (noise ** 2 + NOISE_FLOOR ** 2)
@@ -300,6 +287,21 @@ def score_scan(folder, experiment, workers, contact_nm, resolution,
     noise = find_noise(halves)
     weight = add_gaps(table, noise)
     table = table.sort_values("gap_weighted")
+
+    # Is the best point really the best, or lucky? See how much the gaps
+    # move with other nuclei
+    top = table.index[:N_BEST]
+    top = top[table.nuclei[top] >= 2]
+    with make_pool(workers) as pool:
+        for point, draws in zip(top, pool.map(
+                resample_point, repeat(folder), top, repeat(str(experiment)),
+                repeat(contact_nm), repeat(resolution))):
+            add_gaps(draws, noise)
+            table.loc[point, "+/-"] = draws.gap_weighted.std()
+    # Two gaps closer than 2 standard deviations of their difference
+    margin = 2 * np.sqrt(2) * table["+/-"].median()
+    n_tied = (table.gap_weighted < table.gap_weighted.iloc[0] + margin).sum()
+
     table.to_csv(output / "scores.csv", float_format="%.4g")
     pd.DataFrame({"noise": noise, "weight in gap_weighted":
                   weight / weight.sum()}).rename_axis("ratio").to_csv(
@@ -308,11 +310,14 @@ def score_scan(folder, experiment, workers, contact_nm, resolution,
     lines += ["", "Noise of each ratio (how much it moves between two "
               "halves of the nuclei, 0.05 = 5 %):"]
     lines += [f"  {name:24s}{noise[name]:6.3f}" for name in names]
-    columns = ["nuclei", "gap", "gap_weighted"]
+    columns = ["nuclei", "gap", "gap_weighted", "+/-"]
     if viewpoint:
         columns += ["viewpoint correlation", "viewpoint chromosome gap"]
     lines += ["", "Best points (gap: 0 = perfect, 0.1 = 10 % off):",
-              table[columns].head(10).to_string(float_format="%.3f")]
+              table[columns].head(N_BEST).to_string(float_format="%.3f"), "",
+              f"{n_tied} of the {len(points)} points are within {margin:.3f} "
+              "of the best gap_weighted, itself included: too close to tell "
+              "them apart with this number of nuclei"]
 
     best = table.index[0]
     write_config(output / "best_scanned.yaml", settings["base"],

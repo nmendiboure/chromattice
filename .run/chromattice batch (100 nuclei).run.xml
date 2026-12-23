@@ -14,10 +14,10 @@
     <option name="ADD_SOURCE_ROOTS" value="false" />
     <module name="" />
     <EXTENSION ID="PythonCoverageRunConfigurationExtension" runner="coverage.py" />
-    <option name="RUN_TOOL" value="" />
+    <option name="RUN_TOOL" value="true" />
     <option name="RUN_AS_SCRIPT" value="false" />
     <option name="SCRIPT_NAME" value="chromattice" />
-    <option name="PARAMETERS" value="batch -c configs/g2m_2kb.yaml -n 100 -w 10" />
+    <option name="PARAMETERS" value="batch -c configs/g2m_2kb.yaml -n 312 -w 12" />
     <option name="SHOW_COMMAND_LINE" value="false" />
     <option name="EMULATE_TERMINAL" value="false" />
     <option name="MODULE_MODE" value="true" />

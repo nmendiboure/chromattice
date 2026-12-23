@@ -8,6 +8,7 @@ import pandas as pd
 import pytest
 import yaml
 
+from chromattice.bootstrap import add_up
 from chromattice.cli import read_viewpoint
 from chromattice.hic import make_hic
 from chromattice.scan import (
@@ -137,9 +138,9 @@ def test_a_point_matches_its_own_map(settings_path, tmp_path):
     make_hic(nuclei, nuclei / "hic.mcool", CONTACT_NM, workers=2)
 
     pack_scan(folder)  # read from the tar from now on
-    odd, even, n = read_point(folder, 2, CONTACT_NM, 10_000)
-    assert n == 3
-    ratios = measure(odd + even, str(nuclei / "hic.mcool"), 10_000,
+    contacts = read_point(folder, 2, CONTACT_NM, 10_000)
+    assert contacts.shape[0] == 3
+    ratios = measure(add_up(contacts), str(nuclei / "hic.mcool"), 10_000,
                      viewpoint=(4, 116_167))
     # Seen from a place: same peaks (correlation 1), right share of each
     # chromosome (gap 0)
@@ -156,6 +157,7 @@ def test_a_point_matches_its_own_map(settings_path, tmp_path):
     for name in ("scores.csv", "noise.csv", "summary.txt",
                  "best_scanned.yaml", "ratios.pdf", "settings.pdf"):
         assert (folder / "score" / name).exists()
+    assert (table["+/-"] > 0).any()  # a draw without contacts gives no noise
     # The rDNA ratio is in the table, but does not count in the gaps
     assert "across the rDNA" in table
     noise = pd.read_csv(folder / "score" / "noise.csv", index_col="ratio")

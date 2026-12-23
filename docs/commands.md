@@ -83,13 +83,15 @@ and `-m` need [Blender](https://www.blender.org) (`blender` in the PATH).
 
 | Command | Writes |
 |---|---|
-| `chromattice hic -i data/g2m_2kb` | `data/g2m_2kb/hic.mcool` |
+| `chromattice hic -i data/g2m_2kb` | `data/g2m_2kb/hic.mcool`, and `hic_nuclei.h5`: the contacts of each nucleus (~0.13 MB each) |
 | `chromattice compare -i data/g2m_2kb -e real_map.mcool` | `data/g2m_2kb/compare/` |
 
 | Option | For | Meaning |
 |---|---|---|
 | `-d`, `--contact-nm` | `hic` | two beads closer than this are in contact (default: 60 nm) |
 | `-r`, `--resolution` | `compare` | bin size (default: 10 000 bp) |
+
+More nuclei in the folder? Run `hic` again: only the new ones are counted.
 
 What the numbers mean: [scoring.md](scoring.md).
 

@@ -9,8 +9,10 @@ import numpy as np
 import pytest
 import yaml
 
+from chromattice.bootstrap import add_up
 from chromattice.compare import (
-    balance, compare, find_arms, find_ratios, read_maps,
+    balance, compare, find_arms, find_ratios, make_maps, read_contacts,
+    read_counts,
 )
 from chromattice.hic import make_hic
 from chromattice.simulate import simulate_many
@@ -36,7 +38,7 @@ def folder(tmp_path_factory):
 def test_contacts_are_the_close_beads(folder):
     """Compare with the simplest method: measure all the distances."""
     expected = 0
-    for path in sorted(folder.glob("*.h5")):
+    for path in sorted(folder.glob("nucleus_*.h5")):
         with h5py.File(path) as file:
             positions = file["positions"][:] * file.attrs["nm_per_unit"]
         for xyz in positions:
@@ -62,7 +64,8 @@ def test_balance_removes_detection_bias():
 
 def test_a_map_is_identical_to_itself(folder):
     path = folder / "hic.mcool"
-    ratios, correlations = find_ratios(read_maps(path, path, 10_000))
+    counts = read_counts(path, 10_000)
+    ratios, correlations = find_ratios(make_maps(*counts, *counts, 10_000))
     values = np.array(list(ratios.values()))
     np.testing.assert_allclose(values[np.isfinite(values)], 1)
     np.testing.assert_allclose(list(correlations.values()), 1)
@@ -77,6 +80,33 @@ def test_compare_writes_its_results(folder, tmp_path):
     assert "nuclei: 2\n" in summary
     assert f"contact_nm: {CONTACT_NM}\n" in summary
     assert "WARNING" not in summary
+    assert "+/-" in summary and "perfect model" in summary
+
+
+def test_added_nuclei_are_counted_once(folder, tmp_path, capsys):
+    """Same map in two times (1 nucleus, then 2) as all at once."""
+    path = tmp_path / "hic.mcool"
+    for seed in (1, 2):
+        shutil.copy(folder / f"nucleus_000{seed}.h5", tmp_path)
+        make_hic(tmp_path, path, CONTACT_NM, workers=1)
+    assert "1 nuclei already counted, 1 to count" in capsys.readouterr().out
+    at_once, bins = read_counts(folder / "hic.mcool", 10_000)
+    assert (read_counts(path, 10_000)[0] == at_once).all()
+    # Nucleus by nucleus, they add up to the map
+    assert (add_up(read_contacts(path, 10_000)) == at_once).all()
+    # Another contact distance: nothing is kept
+    make_hic(tmp_path, path, CONTACT_NM - 40, workers=1)
+    assert "0 nuclei already counted" in capsys.readouterr().out
+
+
+def test_no_noise_from_another_map(folder, tmp_path):
+    """The contacts of each nucleus must come from the same `hic`."""
+    shutil.copy(folder / "hic.mcool", tmp_path)
+    path = tmp_path / "hic.mcool"
+    assert read_contacts(path, 10_000) is None
+    with h5py.File(tmp_path / "hic_nuclei.h5", "w") as file:
+        file.attrs["made"] = "another day"
+    assert read_contacts(path, 10_000) is None
 
 
 def test_compare_warns_about_an_old_map(folder, tmp_path):
@@ -92,7 +122,8 @@ def test_compare_warns_about_an_old_map(folder, tmp_path):
 
 def test_arms_are_split_at_the_centromere_and_the_rdna(folder):
     path = folder / "hic.mcool"
-    maps = read_maps(path, path, 10_000)
+    counts = read_counts(path, 10_000)
+    maps = make_maps(*counts, *counts, 10_000)
     arm = find_arms(maps)
     one = maps.chromosome == 0  # centromere of I: 151 kb
     assert set(arm[one & (maps.start <= 140_000)]) == {0}

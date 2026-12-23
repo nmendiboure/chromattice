@@ -59,8 +59,26 @@ Pearson's r between the two maps, pair of bins by pair of bins.
 `gap` is the mean of |log(ratio)|: 2 times too many and 2 times too few are
 equally bad. In `gap_weighted`, each ratio weighs 1 / (noise² + 0.05²).
 
-**Noise** = how much a ratio would change with other nuclei, found by
-comparing two halves of the nuclei of each point.
+## Noise: is it luck?
+
+`+/-` = how much a number would move if other nuclei had been simulated
+(1 standard deviation). A difference below 2 `+/-` may be luck.
+
+It is a bootstrap: draw as many nuclei as there are, with replacement, make
+their map, measure again, 30 times. `+/-` is the spread of the 30 results.
+
+| Number | Says |
+|---|---|
+| `+/-` of a ratio | far from 1 by more than 2 `+/-`? The model is wrong there, not unlucky |
+| `perfect model` (`compare`) | the gap that noise alone would give. A gap well above: more nuclei will not help |
+| `+/-` of a point (`score`) | noise of its `gap_weighted`, for the 10 best |
+| "n points are within..." (`score`) | the points that may be as good as the best |
+
+4 times more nuclei = 2 times less noise. The noise of the real map is not
+counted.
+
+For the weights of `gap_weighted`, `score` uses a faster way: it compares two
+halves of the nuclei of each point, over all the points.
 
 ## What `score` writes
 
@@ -97,4 +115,5 @@ chromattice hic -i data/best
 chromattice compare -i data/best -e real_map.mcool
 ```
 
-Nuclei 1 to 60 are those of the scan; only the next ones are new.
+Nuclei 1 to 60 are those of the scan; only the next ones are new. The best of
+many points was also a bit lucky: expect a slightly larger gap here.

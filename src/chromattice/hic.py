@@ -40,8 +40,52 @@ def count_contacts(path, contact_nm):
     return find_contacts(positions, contact_nm)
 
 
+def nuclei_path(hic_path):
+    """data/x/hic.mcool -> data/x/hic_nuclei.h5"""
+    return hic_path.with_name("hic_nuclei.h5")
+
+
+def save_nuclei(paths, output, contact_nm, signature, made, workers):
+    """Write the contacts of each nucleus, one by one, and add them up.
+
+    Those already in the file are kept, if they were counted the same way:
+    after adding nuclei to the folder, only the new ones are counted.
+    """
+    unfinished = output.with_suffix(".part")
+    with h5py.File(unfinished, "w") as new:
+        new.attrs.update({"signature": signature, "contact_nm": contact_nm,
+                          "made": made})
+        if output.exists():
+            with h5py.File(output) as old:
+                if (old.attrs["signature"] == signature
+                        and old.attrs["contact_nm"] == contact_nm):
+                    for path in paths:
+                        if path.stem in old:
+                            old.copy(path.stem, new)
+        todo = [path for path in paths if path.stem not in new]
+        print(f"  contacts of {len(paths) - len(todo)} nuclei already "
+              f"counted, {len(todo)} to count", flush=True)
+        with make_pool(workers) as pool:
+            results = pool.map(count_contacts, todo, repeat(contact_nm))
+            for path, (pair, count) in zip(todo, results):
+                group = new.create_group(path.stem)
+                for name, values, dtype in (("pair", pair, np.uint32),
+                                            ("count", count, np.uint16)):
+                    group.create_dataset(name, data=values.astype(dtype),
+                                         compression="gzip", shuffle=True)
+    unfinished.rename(output)
+
+
+def read_nuclei(path):
+    """Contacts of each nucleus: [(pair of beads, count), ...]"""
+    with h5py.File(path) as file:
+        return [(group["pair"][:].astype(np.int64), group["count"][:])
+                for group in file.values()]
+
+
 def make_hic(folder, output, contact_nm, workers):
-    """Add up the contacts of all the nuclei of a folder, save as .mcool."""
+    """Save the contacts of the nuclei of a folder: added up (.mcool), and
+    nucleus by nucleus (hic_nuclei.h5), to know the noise."""
     paths, signature = list_nuclei(folder)
     print(f"Hi-C map of {len(paths)} nuclei", flush=True)
 
@@ -52,11 +96,12 @@ def make_hic(folder, output, contact_nm, workers):
     bins = cooler.binnify(sizes, bead_bp)  # 1 bin = 1 bead
     n_beads = len(bins)
 
+    made = f"{now()}, {code_version()}"
+    save_nuclei(paths, nuclei_path(output), contact_nm, signature, made,
+                workers)
     total = np.zeros(n_beads ** 2, np.int32)
-    with make_pool(workers) as pool:
-        results = pool.map(count_contacts, paths, repeat(contact_nm))
-        for pair, count in results:
-            total[pair] += count
+    for pair, count in read_nuclei(nuclei_path(output)):
+        total[pair] += count
 
     pair = np.flatnonzero(total)
     pixels = pd.DataFrame({
@@ -67,8 +112,8 @@ def make_hic(folder, output, contact_nm, workers):
 
     # Written in the map, for `compare`
     info = {"nuclei": len(paths), "frames": config["production"]["frames"],
-            "contact_nm": contact_nm, "signature": signature,
-            "made": f"{now()}, {code_version()}"}
+            "bead_bp": bead_bp, "contact_nm": contact_nm,
+            "signature": signature, "made": made}
     resolutions = [bead_bp] + [r for r in RESOLUTIONS
                                if r > bead_bp and r % bead_bp == 0]
     with tempfile.TemporaryDirectory() as tmp:
