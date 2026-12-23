@@ -9,6 +9,7 @@
 | simulate one nucleus | `run` |
 | simulate many nuclei | `batch` |
 | see a nucleus in 3D | `export`, `mesh` |
+| a 3D picture or movie, for a paper or a talk | `render` |
 | get the Hi-C map of my nuclei | `hic` |
 | compare this map with a real one | `compare` |
 | know how long one step lasts | `msd` |
@@ -22,7 +23,7 @@
 | `-i`, `--input` | what to read |
 | `-o`, `--output` | where to write |
 | `-e`, `--experiment` | real Hi-C map, `.mcool` |
-| `-w`, `--workers` | how many at the same time. Default: all the cores. `1`: for a debugger |
+| `-w`, `--workers` | how many at the same time. Default: 8. `1`: for a debugger |
 | `--plot-format` | figures in `pdf` (default) or `png`. For every command that draws: `run`, `batch`, `compare`, `msd`, `score` |
 
 The real map (`real_map.mcool` below) is in the repository:
@@ -78,6 +79,26 @@ For nuclei already simulated (for new ones: `-g` and `-m` above).
 
 In OVITO, color by *Charge*: one color per chromosome. `mesh`
 and `-m` need [Blender](https://www.blender.org) (`blender` in the PATH).
+
+## Draw in 3D, for a paper or a talk
+
+Install it once: `uv sync --extra render` (keep `--extra render` in your next
+`uv sync`, or it is removed).
+
+| Command | Writes |
+|---|---|
+| `chromattice render -i data/g2m_2kb/nucleus_0001.h5 -c configs/render.yaml` | `data/g2m_2kb/plots/nucleus_0001_3d.png`, the last frame |
+| same with `-f 0` | the first frame |
+| same with `-f all` | `nucleus_0001_3d.mp4`, all the frames |
+
+`--plot-format pdf` for a PDF (made of pixels too). `-w`
+is the number of cores, all on the same frame.
+
+The look is in `configs/render.yaml`: DNA as a thread or as beads, colored by
+type or by chromosome, angles, size and color of each type, opacity of the
+nucleus and of the nucleolus, width in pixels. Copy it to keep several looks.
+
+The nucleolus is the ellipsoid of the model, cut by the nuclear envelope.
 
 ## Compare with a real Hi-C map
 

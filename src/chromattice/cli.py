@@ -5,7 +5,6 @@ declares its options. They are in the order of `chromattice --help`.
 """
 
 import argparse
-import os
 import random
 import sys
 from pathlib import Path
@@ -34,6 +33,9 @@ def read_viewpoint(text):
 
 
 # Options shared by several commands
+
+WORKERS = 8  # default of -w
+
 
 def add_config(cmd, text="YAML file, see configs/"):
     cmd.add_argument("-c", "--config", type=Path, required=True,
@@ -69,11 +71,9 @@ def add_resolution(cmd):
 
 def add_workers(cmd, what):
     cmd.add_argument(
-        "-w", "--workers", type=int, default=os.process_cpu_count(),
-        metavar="N",
+        "-w", "--workers", type=int, default=WORKERS, metavar="N",
         help=f"{what} at the same time, one per process. 1 = everything in "
-        "this process (for a debugger). Default: %(default)s, all the "
-        "logical cores (with hyperthreading)")
+        "this process (for a debugger). Default: %(default)s")
 
 
 def add_ovito(cmd):
@@ -194,6 +194,45 @@ def add_mesh(commands):
     add_config(cmd, "YAML file, gives the radius of the nucleus")
     add_output(cmd, "data/<config>/sphere.obj")
     cmd.set_defaults(function=mesh)
+
+
+def read_frame(text):
+    return text if text == "all" else int(text)
+
+
+def render(args):
+    import yaml
+
+    from chromattice.plots.render import render_movie, render_picture
+
+    style = yaml.safe_load(args.config.read_text())
+    name = f"{args.input.stem}_3d"
+    movie = args.frame == "all"
+    kind = "mp4" if movie else args.plot_format
+    output = args.output or args.input.parent / "plots" / f"{name}.{kind}"
+    if movie:
+        render_movie(args.input, style, output, args.workers)
+    else:
+        render_picture(args.input, args.frame, style, output,
+                       args.workers)
+    print(f"Saved in {output}")
+
+
+def add_render(commands):
+    cmd = commands.add_parser(
+        "render", help="draw a nucleus in 3D, picture or movie, for a paper "
+        "or a talk")
+    add_input(cmd, "HDF5 file made by `run` or `batch`", metavar="H5")
+    add_config(cmd, "look of the picture, see configs/render.yaml")
+    add_output(cmd, "plots/<nucleus>_3d.png next to it (.mp4 for a movie)")
+    cmd.add_argument("-f", "--frame", type=read_frame, default=-1,
+                     help="from 0, or `all` for a movie (default: the last)")
+    cmd.add_argument("-w", "--workers", type=int, metavar="N",
+                     default=WORKERS,
+                     help="cores to use, all on the same frame "
+                     "(default: %(default)s)")
+    add_plot_format(cmd, "png", "(default: png)")
+    cmd.set_defaults(function=render)
 
 
 # Compare them with experiments
@@ -331,8 +370,9 @@ def add_score(commands):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="chromattice")
     commands = parser.add_subparsers(required=True)
-    for add_command in (add_run, add_batch, add_export, add_mesh, add_hic,
-                        add_compare, add_msd, add_scan, add_pack, add_score):
+    for add_command in (add_run, add_batch, add_export, add_mesh, add_render,
+                        add_hic, add_compare, add_msd, add_scan, add_pack,
+                        add_score):
         add_command(commands)
     args = parser.parse_args(argv)
     try:

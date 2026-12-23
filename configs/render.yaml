@@ -1,0 +1,35 @@
+# Look of the 3D pictures: `chromattice render`.
+
+width: 1200               # pixels. Twice as wide = 4 times longer
+rays:                     # rays per pixel: more = less grain, but slower
+  picture: 128
+  movie: 48
+movie_fps: 5              # frames per second
+
+view:                     # degrees
+  azimuth: 25             # turn around. 0 = SPB left, nucleolus right
+  elevation: 15           # look from above
+
+dna: thread               # thread, or beads
+thread_size: 0.5          # thickness of the thread (dna and rdna), in beads
+color_by: type            # type, or chromosome (for dna and rdna)
+
+sizes:                    # diameters, in beads. 1 = true size
+  dna: 1                  # dna and rdna: only with `dna: beads`
+  rdna: 1
+  centromere: 1.7
+  telomere: 1.7
+  spb: 4
+
+colors:
+  dna: "#ddd9d2"
+  rdna: "#e8a200"
+  centromere: "#e0457b"
+  telomere: "#2f7fd6"
+  spb: "#2f9e44"
+  nucleus: "#8fa9c9"
+  nucleolus: "#ffe600"
+
+opacity:                  # 0 = invisible, 1 = solid
+  nucleus: 0.08
+  nucleolus: 0.45

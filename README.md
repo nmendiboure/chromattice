@@ -25,6 +25,7 @@ source .venv/bin/activate
 ```
 
 `uv sync` installs everything in `.venv/`. Run it again after a `git pull`.
+For 3D pictures (`render`): `uv sync --extra render`.
 
 Check that it works (a few seconds):
 
@@ -81,7 +82,8 @@ In `src/chromattice/`, one folder per question. `cli.py` holds the
 |---|---|
 | `style.py` | colors, font and style shared by the figures |
 | `nucleus.py` | distance map of one nucleus |
-| `mesh.py` | sphere of the nucleus for OVITO, with Blender |
+| `mesh.py` | surfaces: nucleus for OVITO (with Blender), nucleolus for `render.py` |
+| `render.py` | 3D pictures and movies |
 | `fonts/` | replaces Arial where it is not installed |
 
 | Elsewhere | |
