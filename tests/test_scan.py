@@ -11,8 +11,8 @@ import yaml
 from chromattice.cli import read_viewpoint
 from chromattice.hic import make_hic
 from chromattice.scan import (
-    make_points, pack_scan, point_config, prepare_folder, read_settings,
-    run_scan,
+    base_values, make_points, pack_scan, point_config, prepare_folder,
+    read_settings, run_scan,
 )
 from chromattice.score import measure, read_point, score_scan
 from chromattice.simulate import simulate_many
@@ -81,8 +81,8 @@ def test_point_config_changes_only_its_settings():
     config = point_config(base, {"loops.spring_kt": 2})
     assert config["loops"]["spring_kt"] == 2
     assert base["loops"]["spring_kt"] != 2  # not touched
-    with pytest.raises(KeyError):
-        point_config(base, {"loops.spring": 2})
+    with pytest.raises(ValueError, match="not a setting"):
+        base_values(base, {"loops.spring": [1, 2, "log"]})
 
 
 def test_shards_share_the_work(settings_path, tmp_path):
@@ -150,7 +150,8 @@ def test_a_point_matches_its_own_map(settings_path, tmp_path):
     np.testing.assert_allclose(values[np.isfinite(values)], 1)
 
     table = score_scan(folder, nuclei / "hic.mcool", workers=2,
-                       contact_nm=CONTACT_NM, viewpoint=(4, 116_167))
+                       contact_nm=CONTACT_NM, resolution=10_000,
+                       viewpoint=(4, 116_167))
     assert len(table) == 5
     for name in ("scores.csv", "noise.csv", "summary.txt",
                  "best_scanned.yaml", "ratios.pdf", "settings.pdf"):

@@ -56,17 +56,11 @@ Pearson's r between the two maps, pair of bins by pair of bins.
 | `gap` | how far the ratios are from 1, on average. 0.1 ≈ 10 % |
 | `gap_weighted` | the same, but noisy ratios count less. **Ranks the points** (`score` only) |
 
-Read both: a low `gap_weighted` with a high `gap` hides an error at long
-distance.
+`gap` is the mean of |log(ratio)|: 2 times too many and 2 times too few are
+equally bad. In `gap_weighted`, each ratio weighs 1 / (noise² + 0.05²).
 
-In formulas: `gap` is the mean of |log(ratio)|, so 2 times too many and 2
-times too few are equally bad. In `gap_weighted`, each ratio weighs
-1 / (noise² + 0.05²).
-
-**Noise** = how much a ratio would change with other nuclei. `score` cuts
-the nuclei of each point in two halves (odd and even numbers) and looks at
-how much the two halves differ, over all the points. Twice as many nuclei,
-noise divided by 1.4.
+**Noise** = how much a ratio would change with other nuclei, found by
+comparing two halves of the nuclei of each point.
 
 ## What `score` writes
 

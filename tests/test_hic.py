@@ -70,7 +70,7 @@ def test_a_map_is_identical_to_itself(folder):
 def test_compare_writes_its_results(folder, tmp_path):
     path = folder / "hic.mcool"
     compare(path, path, tmp_path, 10_000)
-    for name in ("ratios.txt", "maps.pdf", "distance.pdf", "chromosomes.pdf"):
+    for name in ("summary.txt", "maps.pdf", "distance.pdf", "chromosomes.pdf"):
         assert (tmp_path / name).exists()
 
 

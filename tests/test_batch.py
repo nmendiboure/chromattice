@@ -7,7 +7,7 @@ import h5py
 import pytest
 import yaml
 
-from chromattice.files import nucleus_path
+from chromattice.files import load_config, nucleus_path
 from chromattice.pool import make_pool
 from chromattice.simulate import simulate, simulate_many
 
@@ -54,17 +54,18 @@ def test_settings_are_never_mixed(config, tmp_path):
         simulate_many(config, 2, tmp_path, workers=1)
 
 
-def test_old_format_is_refused(config, tmp_path):
-    del config["warmup"], config["production"]
-    config["run"] = {"warmup_steps": 0, "frames": 2, "steps_per_frame": 100}
-    with pytest.raises(ValueError, match="equilibration_steps"):
-        simulate_many(config, 1, tmp_path, workers=1)
+def test_wrong_sections_are_refused(config, tmp_path):
+    config["telomere"] = config.pop("telomeres")
+    path = tmp_path / "config.yaml"
+    path.write_text(yaml.safe_dump(config))
+    with pytest.raises(ValueError, match="telomere, telomeres"):
+        load_config(path)
 
 
 def test_one_failure_does_not_stop_the_others(config, tmp_path):
     # A folder in the way: nucleus 1 cannot write its file
     nucleus_path(tmp_path, 1).with_suffix(".part").mkdir()
-    assert simulate_many(config, 2, tmp_path, workers=1) == [1]
+    assert simulate_many(config, 2, tmp_path, workers=1) == ["nucleus 1"]
     assert nucleus_path(tmp_path, 2).exists()
 
 

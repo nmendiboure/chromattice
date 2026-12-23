@@ -14,6 +14,20 @@ from chromattice.lattice import BEAD
 RESOURCES = Path(__file__).parents[2] / "resources"
 
 
+SETTINGS = {"bead_bp", "nucleus", "chromatin", "loops", "nucleolus",
+            "centromeres", "telomeres", "warmup", "production"}
+
+
+def load_config(path):
+    """Settings of a YAML file of configs/."""
+    config = yaml.safe_load(path.read_text())
+    wrong = SETTINGS ^ config.keys()
+    if wrong:
+        raise ValueError(f"{path}: missing or unknown settings: "
+                         f"{', '.join(sorted(wrong))}")
+    return config
+
+
 def nucleus_path(folder, seed):
     return folder / f"nucleus_{seed:04d}.h5"
 

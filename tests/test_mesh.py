@@ -10,7 +10,7 @@ from chromattice.mesh import make_sphere
 
 @pytest.mark.skipif(not shutil.which("blender"), reason="needs Blender")
 def test_sphere(tmp_path):
-    path = tmp_path / "ressources" / "sphere_1000.obj"
+    path = tmp_path / "data" / "sphere.obj"
     make_sphere(1000, path)
     lines = path.read_text().splitlines()
     xyz = np.array([line.split()[1:] for line in lines

@@ -24,10 +24,7 @@ uv sync
 source .venv/bin/activate
 ```
 
-`uv sync` installs Python 3.14, chromattice, pytest and the exact versions
-of `uv.lock` in `.venv/`. Run it again after a `git pull`. Without
-activating `.venv`, put `uv run` in front of a command:
-`uv run chromattice ...`.
+`uv sync` installs everything in `.venv/`. Run it again after a `git pull`.
 
 Check that it works (a few seconds):
 
@@ -46,17 +43,6 @@ chromattice run -c configs/test.yaml
 
 The settings are in `configs/g2m_2kb.yaml`. All the commands:
 [docs/commands.md](docs/commands.md).
-
-## Dependencies
-
-`pyproject.toml` gives the lowest versions chromattice accepts, `uv.lock`
-the exact ones that get installed. Commit both when they change.
-
-| Command | What it does |
-|---|---|
-| `uv add PACKAGE` | adds a dependency |
-| `uv add --dev PACKAGE` | adds a tool for development only, like pytest |
-| `uv lock --upgrade`, then `uv sync` | moves every package to its latest version |
 
 ## Code
 
@@ -79,6 +65,7 @@ the exact ones that get installed. Commit both when they change.
 | `score.py`                 | scores of a scan, tables and figures          |
 | `cli.py`                   | the `chromattice` command                     |
 | `pool.py`                  | several processes, or one for debugging       |
+| `fonts/`                   | replaces Arial where it is not installed      |
 
 | Elsewhere | |
 |---|---|

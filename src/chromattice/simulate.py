@@ -1,7 +1,7 @@
 """Simulate nuclei, from the settings to the result files."""
 
 import time
-from concurrent.futures import as_completed
+from functools import partial
 
 import numpy as np
 
@@ -10,22 +10,13 @@ from chromattice.files import create_h5, nucleus_path, read_config
 from chromattice.genome import DNA, make_genome
 from chromattice.lattice import Lattice, bending_energies
 from chromattice.loops import draw_loops
-from chromattice.pool import make_pool
+from chromattice.pool import run_jobs
 from chromattice.start import place_chromosomes
 
 
 # The warmup goes by blocks of this many steps: beads one by one, then pivots.
 # While the telomeres are tied back, each block pulls harder than the last.
 WARMUP_BLOCK = 10_000
-
-
-def check_config(config):
-    """Refuse the old format, with everything in `run:`."""
-    if "run" in config:
-        raise ValueError(
-            "`run:` is now split in `warmup:` and `production:`, "
-            "see configs/g2m_2kb.yaml (equilibration_steps = warmup_steps "
-            "- loose_steps - retie_steps)")
 
 
 def cut_in_blocks(steps):
@@ -63,15 +54,13 @@ def make_engine(config, genome, lattice, site_energy, sites, loops):
         bending_energies(config["chromatin"]["stiffness_kt"]),
         config["telomeres"]["attraction_kt"], loops,
         config["loops"]["spring_kt"],
-        config["telomeres"].get("mobility", 1),
-        round(config["telomeres"].get("slow_kb", 0) * 1000
-              / config["bead_bp"]),
+        config["telomeres"]["mobility"],
+        round(config["telomeres"]["slow_kb"] * 1000 / config["bead_bp"]),
     )
 
 
 def simulate(config, seed, output, verbose=True):
     """Simulate one nucleus. Same config + same seed = same nucleus."""
-    check_config(config)
     rng = np.random.default_rng(seed)
     genome, lattice, geometry, site_energy = make_world(config)
     bead_nm = geometry.bead_nm
@@ -131,39 +120,17 @@ def simulate(config, seed, output, verbose=True):
 def simulate_many(config, n_nuclei, folder, workers):
     """Simulate nuclei 1 to n_nuclei in parallel. Return the failed ones.
 
-    Nuclei do not depend on each other, so each one gets its own process.
     Those already in the folder are kept: to resume, just run it again.
     """
-    check_config(config)
     todo = {}
     for seed in range(1, n_nuclei + 1):
         path = nucleus_path(folder, seed)
         if not path.exists():
-            todo[seed] = path
+            todo[f"nucleus {seed}"] = (config, seed, path)
         elif read_config(path) != config:
             # Never mix nuclei simulated with different settings
             raise ValueError(f"{path} was made with other settings: "
                              "delete it or use another folder")
     print(f"{n_nuclei - len(todo)} nuclei already done, "
           f"{len(todo)} to simulate, {workers} at a time", flush=True)
-
-    failed = []
-    start = time.perf_counter()
-    with make_pool(workers) as pool:
-        jobs = {
-            pool.submit(simulate, config, seed, path, verbose=False): seed
-            for seed, path in todo.items()
-        }
-        try:
-            for done, job in enumerate(as_completed(jobs), 1):
-                seed, error = jobs[job], job.exception()
-                minutes = (time.perf_counter() - start) / 60
-                print(f"  {done}/{len(todo)}  nucleus {seed}: "
-                      f"{error or 'done'}  ({minutes:.1f} min)", flush=True)
-                if error:
-                    failed.append(seed)
-        except KeyboardInterrupt:
-            # Ctrl+C: without this, the pool would finish all the nuclei
-            pool.terminate_workers()
-            raise
-    return failed
+    return run_jobs(partial(simulate, verbose=False), todo, workers)

@@ -13,7 +13,7 @@ import numpy as np
 from matplotlib.colors import LogNorm
 
 from chromattice.figures import (
-    BLUE_RED, EXP, GRID, HIC, INK, SIM, save, set_style,
+    BLUE_RED, EXP, GREY, GRID, HIC, INK, SIM, WIDTH, save, set_style,
 )
 from chromattice.genome import (
     CHROMOSOMES, RDNA_CHROMOSOME, RDNA_END, RDNA_START,
@@ -75,6 +75,8 @@ def balance(counts, good, n_rounds=200):
         total = bias * (m @ bias)
         # Stop when all the totals are equal, to 1e-9 (often ~60 rounds)
         kept = total[good & (total > 0)]
+        if len(kept) == 0:
+            raise ValueError("Not enough contacts: simulate more nuclei")
         if np.ptp(kept) < 1e-9 * kept.mean():
             break
         # A bin left without contacts stays at 0
@@ -226,7 +228,7 @@ def label_chromosomes(ax, maps):
 
 
 def plot_maps(maps, folder):
-    figure, axes = plt.subplots(1, 2, figsize=(7.5, 3.8), layout="constrained")
+    figure, axes = plt.subplots(1, 2, figsize=(WIDTH, 3.7), layout="constrained")
     exp = maps.exp[maps.exp > 0]
     norm = LogNorm(*np.percentile(exp, [5, 99.5]), clip=True)
     for ax, m, title in zip(axes, (maps.exp, maps.sim),
@@ -259,7 +261,7 @@ def plot_distance(maps, folder):
     top.set_ylabel("Contacts (balanced)")
     top.legend(frameon=False)
 
-    bottom.axhline(1, color="#9c9c9c", lw=0.8)
+    bottom.axhline(1, color=GREY, lw=0.8)
     bottom.semilogy(kb[show], sim[show] / exp[show], color=INK, base=2)
     bottom.set_ylim(1 / 4, 4)
     bottom.set_yticks([1 / 4, 1 / 2, 1, 2, 4], ["¼", "½", "1", "2", "4"])
@@ -300,7 +302,7 @@ def plot_chromosomes(maps, folder):
 # The whole comparison
 
 def compare(sim_path, exp_path, folder, resolution):
-    """Print the ratios, save them with the figures."""
+    """Print the scores, save them with the figures."""
     maps = read_maps(sim_path, exp_path, resolution)
     ratios, correlations = find_ratios(maps)
 
@@ -320,7 +322,7 @@ def compare(sim_path, exp_path, folder, resolution):
     print(text)
 
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "ratios.txt").write_text(text + "\n")
+    (folder / "summary.txt").write_text(text + "\n")
     set_style()
     plot_maps(maps, folder)
     plot_distance(maps, folder)

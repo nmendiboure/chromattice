@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 from chromattice import engine
-from chromattice.figures import EXP, GRID, SIM, save, set_style
+from chromattice.figures import EXP, GRID, SIM, WIDTH, save, set_style
 from chromattice.files import RESOURCES, read_config
 from chromattice.genome import CHROMOSOMES, make_genome
 from chromattice.pool import make_pool
@@ -104,7 +104,7 @@ def exponent(time, msd, start, end):
 
 def plot_msd(table, ref, loci, folder):
     set_style()
-    figure, axes = plt.subplots(1, len(loci), figsize=(7.5, 2.4),
+    figure, axes = plt.subplots(1, len(loci), figsize=(WIDTH, 2.3),
                                 sharey=True, layout="constrained")
     for ax, (name, title) in zip(axes, loci.items()):
         measured = ref[ref.locus == name]
@@ -164,8 +164,7 @@ def measure_msd(folder, output, n_nuclei, n_steps, every, workers):
     table.insert(0, "steps", steps)
     table.insert(0, "time_s", steps * step_s)
     output.mkdir(parents=True, exist_ok=True)
-    table.to_csv(output / "msd.tsv", sep="\t", index=False,
-                 float_format="%.5g")
+    table.to_csv(output / "msd.csv", index=False, float_format="%.5g")
 
     # Title of each panel: distance to the centromere
     centromere_bp = CHROMOSOMES["IV"][1]
@@ -179,7 +178,7 @@ def measure_msd(folder, output, n_nuclei, n_steps, every, workers):
              f"  {short * 1000:.3g} ms if fitted below {3 * t_min:g} s, "
              f"{long * 1000:.3g} ms above {t_max / 2:g} s",
              "Locus   sim/exp at 1 s   at 10 s   exponent sim   exp"]
-    for k, name in enumerate(names):
+    for name in names:
         measured = ref[ref.locus == name]
         time, value = measured.time_s.to_numpy(), measured.msd_um2.to_numpy()
         sim = np.interp(np.log(time), np.log(table.time_s), table[name])
@@ -193,6 +192,6 @@ def measure_msd(folder, output, n_nuclei, n_steps, every, workers):
     lines.append(f"After {longest:.0f} s: MSD 2D = "
                  + ", ".join(f"{table[n].iloc[-1]:.3f}" for n in names)
                  + " µm²")
-    (output / "calibration.txt").write_text("\n".join(lines) + "\n")
+    (output / "summary.txt").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
     return step_s

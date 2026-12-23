@@ -34,7 +34,7 @@ def bead_size_nm(config, n_beads):
 def make_geometry(config, lattice, bead_nm):
     radius = config["nucleus"]["radius_nm"] / bead_nm
     cfg = config["nucleolus"]
-    center = np.array([cfg["center"] * radius, 0, 0])
+    center = np.array([cfg["position"] * radius, 0, 0])
     shape = np.array(cfg["shape"])
 
     # Inflate the ellipsoid until it holds the wanted share of the nucleus
@@ -71,7 +71,7 @@ def make_site_energy(config, lattice, geometry):
         cfg,
     )
     cfg = config["telomeres"]
-    energy[TELOMERE] = keep_at(r, cfg["radius"] * geometry.radius, cfg)
+    energy[TELOMERE] = keep_at(r, cfg["position"] * geometry.radius, cfg)
 
     pull = config["nucleolus"]["rdna_pull_kt"]
     energy[RDNA] = pull * np.maximum(nucleolus - 1, 0)

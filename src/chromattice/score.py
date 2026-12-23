@@ -16,7 +16,9 @@ import pandas as pd
 import yaml
 
 from chromattice import compare
-from chromattice.figures import GRID, INK, SIM, save, set_style
+from chromattice.figures import (
+    GREY, GRID, INK, LIGHT_GREY, NEXT_BEST, SIM, WIDTH, save, set_style,
+)
 from chromattice.genome import CHROMOSOMES
 from chromattice.hic import find_contacts
 from chromattice.pool import make_pool
@@ -154,8 +156,8 @@ def plot_noise(noise, folder):
     y = np.arange(len(noise))
     ax.barh(y, 100 * noise, color=SIM)
     ax.axvline(100 * NOISE_FLOOR, color=INK, lw=0.8, ls="--",
-               label="5 %: below, all ratios weigh the same in gap_weighted")
-    ax.legend(frameon=False, fontsize=7, loc="lower right")
+               label="below 5 %, all the ratios weigh the same")
+    figure.legend(frameon=False, fontsize=7, loc="outside lower center")
     ax.set_yticks(y, noise.index)
     ax.invert_yaxis()
     ax.set_xlabel("Noise of the ratio (%)")
@@ -172,7 +174,7 @@ def plot_ratios(table, names, noise, folder):
     best = table.index[0]
     rng = np.random.default_rng(0)
 
-    figure, axes = plt.subplots(1, 2, figsize=(8, 3.9), sharex=False,
+    figure, axes = plt.subplots(1, 2, figsize=(WIDTH, 3.9),
                                 width_ratios=(len(names), 2.4),
                                 layout="constrained")
     for ax, columns in zip(axes, (names, correlations)):
@@ -181,9 +183,9 @@ def plot_ratios(table, names, noise, folder):
         if ax is axes[0]:
             values = np.clip(values, low, high)
         dx = rng.uniform(-0.25, 0.25, values.shape)
-        ax.scatter(x + dx, values, s=4, color="#c4c4c4", lw=0,
+        ax.scatter(x + dx, values, s=4, color=LIGHT_GREY, lw=0,
                    label="all the points")
-        ax.scatter((x + dx)[1:10], values[1:10], s=12, color="#f9b998", lw=0,
+        ax.scatter((x + dx)[1:10], values[1:10], s=12, color=NEXT_BEST, lw=0,
                    label="the next 9 best")
         ax.plot(x, values[0], "s", color=SIM, ms=6, mec="white", mew=0.8,
                 zorder=4, label=f"best point ({best}), values on top")
@@ -200,7 +202,7 @@ def plot_ratios(table, names, noise, folder):
     left, right = axes
     x = np.arange(len(names))
     left.axhspan(0.8, 1.2, color="#f3f3f3", lw=0, zorder=0)
-    left.axhline(1, color="#9c9c9c", lw=0.8, zorder=1)
+    left.axhline(1, color=GREY, lw=0.8, zorder=1)
     # Noise of the ratios: the best point could move this much by chance
     ratio = np.clip(table.loc[best, names].to_numpy(float), low, high)
     spread = np.exp(noise[names].to_numpy())
@@ -225,14 +227,14 @@ def plot_ratios(table, names, noise, folder):
 def plot_settings(table, parameters, folder):
     """gap_weighted of every point against each setting."""
     n = len(parameters)
-    n_cols = min(n, 5)
+    n_cols = min(n, 4)
     n_rows = -(-n // n_cols)
     figure, axes = plt.subplots(n_rows, n_cols, sharey=True,
-                                figsize=(2.2 * n_cols, 2.1 * n_rows),
+                                figsize=(WIDTH / 4 * n_cols, 1.8 * n_rows),
                                 layout="constrained", squeeze=False)
     best = table.index[0]
     for ax, (name, (low, high, scale)) in zip(axes.flat, parameters.items()):
-        ax.scatter(table[name], table.gap_weighted, s=4, color="#b9b9b9",
+        ax.scatter(table[name], table.gap_weighted, s=4, color=LIGHT_GREY,
                    lw=0)
         ax.scatter(table.loc[best, name], table.gap_weighted[best], s=25,
                    marker="s", color=SIM, zorder=3)
@@ -241,7 +243,9 @@ def plot_settings(table, parameters, folder):
             ticks = [low, np.sqrt(low * high), high]
         else:
             ticks = [low, (low + high) / 2, high]
-        ax.set_xticks(ticks, [f"{v:.3g}" for v in ticks])
+        labels = ax.set_xticks(ticks, [f"{v:.3g}" for v in ticks])
+        for tick, side in zip(labels, ("left", "center", "right")):
+            tick.label1.set_horizontalalignment(side)
         ax.minorticks_off()
         ax.set_xlim(low, high)
         ax.set_xlabel(name, fontsize=7)
@@ -268,8 +272,8 @@ def write_config(path, base, values, origin):
 
 # The whole scan
 
-def score_scan(folder, experiment, workers, contact_nm=60,
-               resolution=10_000, viewpoint=None):
+def score_scan(folder, experiment, workers, contact_nm, resolution,
+               viewpoint=None):
     """Score every point of a scan, save tables, configs and figures."""
     settings = yaml.safe_load((folder / "scan.yaml").read_text())
     parameters = settings["parameters"]
@@ -317,7 +321,6 @@ def score_scan(folder, experiment, workers, contact_nm=60,
     plot_ratios(table, names, noise, output)
     plot_settings(table, parameters, output)
 
-    text = "\n".join(lines)
     print("\n".join(lines[1:]))
-    (output / "summary.txt").write_text(text + "\n")
+    (output / "summary.txt").write_text("\n".join(lines) + "\n")
     return table

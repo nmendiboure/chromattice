@@ -16,19 +16,17 @@ import copy
 import os
 import tarfile
 import tempfile
-import time
-from concurrent.futures import as_completed
 from contextlib import nullcontext
+from functools import partial
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 import yaml
 from scipy.stats import qmc
 
-from chromattice.files import nucleus_path
-from chromattice.pool import make_pool
-from chromattice.simulate import check_config, simulate
+from chromattice.files import load_config, nucleus_path
+from chromattice.pool import run_jobs
+from chromattice.simulate import simulate
 
 
 # Settings of the points
@@ -36,8 +34,7 @@ from chromattice.simulate import check_config, simulate
 def read_settings(path):
     """Scan settings, with the base config read in."""
     settings = yaml.safe_load(path.read_text())
-    settings["base"] = yaml.safe_load(
-        (path.parent / settings["base"]).read_text())
+    settings["base"] = load_config(path.parent / settings["base"])
     return settings
 
 
@@ -62,10 +59,10 @@ def base_values(base, parameters):
     """Values of the varied settings in the base config: point 0."""
     values = {}
     for key in parameters:
-        part = base
-        for name in key.split("."):
-            part = part[name]
-        values[key] = float(part)
+        section, name = key.split(".")
+        if name not in base.get(section, {}):
+            raise ValueError(f"{key} is not a setting of the base config")
+        values[key] = float(base[section][name])
     return pd.DataFrame(values, index=[0]).rename_axis("point")
 
 
@@ -87,13 +84,8 @@ def point_config(base, values):
     """The base config, with the values of one point."""
     config = copy.deepcopy(base)
     for key, value in values.items():
-        *path, last = key.split(".")  # "loops.spring_kt": section, name
-        part = config
-        for name in path:
-            part = part[name]
-        if last not in part:
-            raise KeyError(f"{key} is not a setting of the base config")
-        part[last] = float(value)
+        section, name = key.split(".")  # "loops.spring_kt"
+        config[section][name] = float(value)
     return config
 
 
@@ -120,11 +112,8 @@ def prepare_folder(settings, folder):
                                  "use another folder")
 
     parameters = settings["parameters"]
-    try:
-        base = base_values(settings["base"], parameters)
-    except KeyError as error:
-        raise KeyError(f"{error} is not a setting of the base config")
-    points = pd.concat([base, make_points(settings)])
+    points = pd.concat([base_values(settings["base"], parameters),
+                        make_points(settings)])
     folder.mkdir(parents=True, exist_ok=True)
     write_atomic(saved, yaml.safe_dump(settings, sort_keys=False))
     write_atomic(folder / "points.csv", points.to_csv())
@@ -166,7 +155,6 @@ def run_scan(settings_path, folder, shard, n_shards, workers):
     just run it again.
     """
     settings = read_settings(settings_path)
-    check_config(settings["base"])
     points = prepare_folder(settings, folder)
     # Nucleus by nucleus: if a run stops, all the points still have the
     # same nuclei, and can be compared. Shard 0 does the first nuclei of
@@ -185,29 +173,12 @@ def run_scan(settings_path, folder, shard, n_shards, workers):
           f"{len(tasks) - len(todo)} already done, {workers} at a time",
           flush=True)
 
-    failed = []
-    start = time.perf_counter()
-    with make_pool(workers) as pool:
-        jobs = {}
-        for point, seed in todo:
-            path = nucleus_path(point_folder(folder, point), seed)
-            config = point_config(settings["base"], points.loc[point])
-            job = pool.submit(simulate, config, seed, path, verbose=False)
-            jobs[job] = (point, seed)
-        try:
-            for done, job in enumerate(as_completed(jobs), 1):
-                (point, seed), error = jobs[job], job.exception()
-                minutes = (time.perf_counter() - start) / 60
-                print(f"  {done}/{len(todo)}  point {point} nucleus {seed}: "
-                      f"{error or 'done'}  ({minutes:.0f} min, "
-                      f"{minutes * min(workers, len(todo)) / done:.1f} "
-                      "min per nucleus)", flush=True)
-                if error:
-                    failed.append((point, seed))
-        except KeyboardInterrupt:
-            pool.terminate_workers()
-            raise
-    return failed
+    jobs = {}
+    for point, seed in todo:
+        config = point_config(settings["base"], points.loc[point])
+        path = nucleus_path(point_folder(folder, point), seed)
+        jobs[f"point {point} nucleus {seed}"] = (config, seed, path)
+    return run_jobs(partial(simulate, verbose=False), jobs, workers)
 
 
 def pack_scan(folder):

@@ -1,7 +1,10 @@
 """Run jobs on several processes, or in this one (for a debugger)."""
 
 import os
-from concurrent.futures import Executor, Future, ProcessPoolExecutor
+import time
+from concurrent.futures import (
+    Executor, Future, ProcessPoolExecutor, as_completed,
+)
 
 
 class InProcess(Executor):
@@ -29,3 +32,30 @@ def make_pool(workers):
                  "MKL_NUM_THREADS", "NUMBA_NUM_THREADS"):
         os.environ.setdefault(name, "1")
     return ProcessPoolExecutor(workers)
+
+
+def run_jobs(function, jobs, workers):
+    """Run function(*args) for each {name: args}, print the progress.
+
+    A failed job does not stop the others. Return the names of the failed.
+    """
+    failed = []
+    start = time.perf_counter()
+    with make_pool(workers) as pool:
+        names = {pool.submit(function, *args): name
+                 for name, args in jobs.items()}
+        try:
+            for done, job in enumerate(as_completed(names), 1):
+                name, error = names[job], job.exception()
+                minutes = (time.perf_counter() - start) / 60
+                each = minutes * min(workers, len(jobs)) / done
+                print(f"  {done}/{len(jobs)}  {name}: "
+                      f"{repr(error) if error else 'done'}  "
+                      f"({minutes:.1f} min, {each:.1f} min each)", flush=True)
+                if error:
+                    failed.append(name)
+        except KeyboardInterrupt:
+            # Ctrl+C: without this, the pool would finish all the jobs
+            pool.terminate_workers()
+            raise
+    return failed

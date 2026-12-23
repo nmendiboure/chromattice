@@ -41,28 +41,12 @@ The real map (`real_map.mcool` below) is in the repository:
 
 Stopped with Ctrl+C? Run the same `batch` again: finished nuclei are kept.
 
-### Old configs
-
-Configs made before `warmup:` and `production:` have a `run:` section. They
-are refused; to convert one:
-
-| Before, in `run:` | Now |
-|---|---|
-| `loose_steps` | `warmup.free_telomeres_steps` |
-| `retie_steps` | `warmup.retie_telomeres_steps` |
-| `warmup_steps` - `loose_steps` - `retie_steps` | `warmup.equilibration_steps` |
-| `pivots_per_step` | `warmup.pivots_per_step` |
-| `frames`, `steps_per_frame` | same names in `production` |
-
-Nuclei already simulated can still be read by `hic`, `compare`, `msd` and
-`score`, but not completed by `batch` or `scan`: use another folder.
-
 ## Look in 3D
 
 | Command | Writes |
 |---|---|
 | `chromattice export -i data/g2m_2kb/nucleus_0001.h5` | `nucleus_0001.gsd`, to open in [OVITO](https://www.ovito.org) |
-| `chromattice mesh -c configs/g2m_2kb.yaml` | `ressources/sphere_1000.obj`, the sphere of the nucleus, to load with the `.gsd` |
+| `chromattice mesh -c configs/g2m_2kb.yaml` | `data/g2m_2kb/sphere.obj`, the sphere of the nucleus, to load with the `.gsd` |
 
 In OVITO, color by *Charge*: one color per chromosome. `mesh` needs
 [Blender](https://www.blender.org) (`blender` in the PATH).
@@ -114,13 +98,9 @@ How it works: [msd.md](msd.md).
 
 ### On the cluster (CC-IN2P3)
 
-A scan is too big for a PC. Install chromattice on the cluster as on your
-machine ([README](../README.md)). Run `uv sync` on the login node, where
-there is internet: the jobs only activate `.venv`. If the home has a small
-quota, set `UV_CACHE_DIR` to a larger storage before.
-
-Put your own paths in `bash/in2p3/submit_scan.sh` (`CHROMATTICE_SRC`,
-`SCAN_YAML`, `OUTDIR`), then from that folder:
+A scan is too big for a PC. Install chromattice there too
+([README](../README.md)), on the login node: the jobs have no internet. Put
+your own paths in `bash/in2p3/submit_scan.sh`, then from that folder:
 
 | Step | Command |
 |---|---|

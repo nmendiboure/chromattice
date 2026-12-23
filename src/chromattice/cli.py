@@ -9,9 +9,7 @@ import os
 import sys
 from pathlib import Path
 
-import yaml
-
-from chromattice.files import export_gsd, nucleus_path
+from chromattice.files import export_gsd, load_config, nucleus_path
 from chromattice.genome import CHROMOSOMES
 from chromattice.mesh import make_sphere
 from chromattice.simulate import simulate, simulate_many
@@ -80,14 +78,9 @@ def add_workers(cmd, what):
 # Simulate nuclei
 
 def run(args):
-    config = yaml.safe_load(args.config.read_text())
-    output = args.output
-    if output is None:
-        output = nucleus_path(default_folder(args.config), args.seed)
-    try:
-        simulate(config, args.seed, output)
-    except ValueError as error:
-        sys.exit(str(error))
+    folder = default_folder(args.config)
+    output = args.output or nucleus_path(folder, args.seed)
+    simulate(load_config(args.config), args.seed, output)
     print(f"Saved in {output}")
 
 
@@ -102,16 +95,11 @@ def add_run(commands):
 
 
 def batch(args):
-    config = yaml.safe_load(args.config.read_text())
     folder = args.output or default_folder(args.config)
-    try:
-        failed = simulate_many(config, args.nuclei, folder, args.workers)
-    except KeyboardInterrupt:
-        sys.exit("\nStopped. Run the same command again to continue.")
-    except ValueError as error:
-        sys.exit(str(error))
+    failed = simulate_many(load_config(args.config), args.nuclei, folder,
+                           args.workers)
     if failed:
-        sys.exit(f"Failed nuclei: {failed}")
+        sys.exit(f"Failed: {', '.join(failed)}")
     print(f"Saved in {folder}")
 
 
@@ -140,13 +128,9 @@ def add_export(commands):
 
 
 def mesh(args):
-    config = yaml.safe_load(args.config.read_text())
-    radius_nm = config["nucleus"]["radius_nm"]
-    output = args.output or Path("ressources", f"sphere_{radius_nm}.obj")
-    try:
-        make_sphere(radius_nm, output)
-    except RuntimeError as error:
-        sys.exit(str(error))
+    radius_nm = load_config(args.config)["nucleus"]["radius_nm"]
+    output = args.output or default_folder(args.config) / "sphere.obj"
+    make_sphere(radius_nm, output)
     print(f"Saved in {output}")
 
 
@@ -154,7 +138,7 @@ def add_mesh(commands):
     cmd = commands.add_parser(
         "mesh", help="make the sphere of the nucleus for OVITO, with Blender")
     add_config(cmd, "YAML file, gives the radius of the nucleus")
-    add_output(cmd, "ressources/sphere_<radius in nm>.obj")
+    add_output(cmd, "data/<config>/sphere.obj")
     cmd.set_defaults(function=mesh)
 
 
@@ -164,10 +148,7 @@ def hic(args):
     from chromattice.hic import make_hic
 
     output = args.input / "hic.mcool"
-    try:
-        make_hic(args.input, output, args.contact_nm, args.workers)
-    except ValueError as error:
-        sys.exit(str(error))
+    make_hic(args.input, output, args.contact_nm, args.workers)
     print(f"Saved in {output}")
 
 
@@ -183,12 +164,9 @@ def compare(args):
     from chromattice.compare import compare
 
     folder = args.input / "compare"
-    try:
-        compare(args.input / "hic.mcool", args.experiment, folder,
-                args.resolution)
-    except (OSError, ValueError, KeyError) as error:
-        sys.exit(str(error))
-    print(f"Figures saved in {folder}")
+    compare(args.input / "hic.mcool", args.experiment, folder,
+            args.resolution)
+    print(f"Saved in {folder}")
 
 
 def add_compare(commands):
@@ -204,11 +182,8 @@ def msd(args):
     from chromattice.msd import measure_msd
 
     output = args.input / "msd"
-    try:
-        measure_msd(args.input, output, args.nuclei, args.steps, args.every,
-                    args.workers)
-    except ValueError as error:
-        sys.exit(str(error))
+    measure_msd(args.input, output, args.nuclei, args.steps, args.every,
+                args.workers)
     print(f"Saved in {output}")
 
 
@@ -234,15 +209,10 @@ def scan(args):
     folder = args.output or default_folder(args.config)
     if not 0 <= args.shard < args.shards:
         sys.exit("--shard goes from 0 to --shards - 1")
-    try:
-        failed = run_scan(args.config, folder, args.shard, args.shards,
-                          args.workers)
-    except KeyboardInterrupt:
-        sys.exit("\nStopped. Run the same command again to continue.")
-    except (ValueError, KeyError) as error:
-        sys.exit(str(error))
+    failed = run_scan(args.config, folder, args.shard, args.shards,
+                      args.workers)
     if failed:
-        sys.exit(f"Failed (point, nucleus): {failed}")
+        sys.exit(f"Failed: {', '.join(failed)}")
     print(f"Saved in {folder}")
 
 
@@ -278,12 +248,9 @@ def add_pack(commands):
 def score(args):
     from chromattice.score import score_scan
 
-    try:
-        viewpoint = args.viewpoint and read_viewpoint(args.viewpoint)
-        score_scan(args.input, args.experiment, args.workers,
-                   args.contact_nm, args.resolution, viewpoint)
-    except (OSError, ValueError, KeyError) as error:
-        sys.exit(str(error))
+    viewpoint = args.viewpoint and read_viewpoint(args.viewpoint)
+    score_scan(args.input, args.experiment, args.workers, args.contact_nm,
+               args.resolution, viewpoint)
     print(f"Saved in {args.input / 'score'}")
 
 
@@ -311,4 +278,12 @@ def main():
                         add_compare, add_msd, add_scan, add_pack, add_score):
         add_command(commands)
     args = parser.parse_args()
-    args.function(args)
+    try:
+        args.function(args)
+    except KeyboardInterrupt:
+        sys.exit("\nStopped. `batch` and `scan` continue where they stopped: "
+                 "run the same command again")
+    except KeyError as error:
+        sys.exit(f"Not found in the settings or in the map: {error}")
+    except (OSError, ValueError, RuntimeError) as error:
+        sys.exit(f"{type(error).__name__}: {error}")

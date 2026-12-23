@@ -1,30 +1,55 @@
-"""Colors and style shared by all the figures."""
+"""Colors, font and style shared by all the figures."""
+
+from pathlib import Path
 
 import matplotlib.pyplot as plt
+from matplotlib import font_manager
 from matplotlib.colors import LinearSegmentedColormap
 
-EXP, SIM = "#257de0", "#f47230"
-GRID, INK = "#e4e4e4", "#191919"
+EXP, SIM, NEXT_BEST = "#257de0", "#f47230", "#f9b998"
+INK, GREY, LIGHT_GREY, GRID = "#191919", "#9c9c9c", "#c4c4c4", "#e4e4e4"
 # Empty bins (bad = NaN) are light grey
-HIC = plt.colormaps["YlOrBr"].with_extremes(bad="#efefef")  # yellow = few
+EMPTY = "#efefef"
+HIC = plt.colormaps["YlOrBr"].with_extremes(bad=EMPTY)  # yellow = few
 BLUE_RED = LinearSegmentedColormap.from_list(
-    "blue_red", ["#1757ac", "#257de0", "#efefef", "#ec4647", "#a82a2b"]
-).with_extremes(bad="#efefef")
+    "blue_red", ["#1757ac", "#257de0", EMPTY, "#ec4647", "#a82a2b"]
+).with_extremes(bad=EMPTY)
+
+WIDTH = 7.2  # inches (183 mm): the full width of a journal page
+
+
+def find_font():
+    """Arial, the font journals ask for. Where it is not installed,
+    Liberation Sans, shipped here: free, each letter as wide as in Arial."""
+    if "Arial" in font_manager.get_font_names():
+        return "Arial"
+    for file in (Path(__file__).parent / "fonts").glob("*.ttf"):
+        font_manager.fontManager.addfont(file)
+    return "Liberation Sans"
 
 
 def set_style():
+    font = find_font()
     plt.rcParams.update({
+        "font.family": font,
+        "mathtext.fontset": "custom",
+        "mathtext.rm": font,
+        "mathtext.it": f"{font}:italic",
+        "mathtext.bf": f"{font}:bold",
         "font.size": 8,
         "axes.titlesize": 9,
         "axes.linewidth": 0.6,
-        "axes.edgecolor": "#9c9c9c",
+        "axes.edgecolor": GREY,
         "axes.spines.top": False,
         "axes.spines.right": False,
         "text.color": INK,
+        "axes.labelcolor": INK,
+        "xtick.labelcolor": INK,
+        "ytick.labelcolor": INK,
         "lines.linewidth": 1.5,
         "pdf.fonttype": 42,  # text stays text in Illustrator
         "savefig.bbox": "tight",
-        "savefig.dpi": 200,
+        "savefig.pad_inches": 0.01,
     })
 
 

@@ -16,7 +16,7 @@
     <EXTENSION ID="PythonCoverageRunConfigurationExtension" runner="coverage.py" />
     <option name="RUN_TOOL" value="" />
     <option name="SCRIPT_NAME" value="chromattice" />
-    <option name="PARAMETERS" value="run -c $PROJECT_DIR$/configs/g2m_2kb.yaml -s 1" />
+    <option name="PARAMETERS" value="run -c configs/g2m_2kb.yaml -s 1" />
     <option name="SHOW_COMMAND_LINE" value="false" />
     <option name="EMULATE_TERMINAL" value="false" />
     <option name="MODULE_MODE" value="true" />

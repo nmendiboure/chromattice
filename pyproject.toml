@@ -33,6 +33,9 @@ chromattice = "chromattice.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+chromattice = ["fonts/*"]
+
 [tool.uv]
 # uv.lock covers the systems chromattice runs on
 environments = ["sys_platform == 'linux'", "sys_platform == 'darwin'"]
