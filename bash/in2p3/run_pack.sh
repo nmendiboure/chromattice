@@ -11,11 +11,11 @@
 
 set -euo pipefail
 
+: "${CHROMATTICE_SRC:?set by submit_scan.sh}"
 : "${OUTDIR:?set by submit_scan.sh}"
 
-CONDA_ROOT=/pbs/home/n/nmendiboure/miniforge3
-source "$CONDA_ROOT/etc/profile.d/conda.sh"
-conda activate chromattice
+# Made by `uv sync` on the login node: a job downloads nothing
+source "$CHROMATTICE_SRC/.venv/bin/activate"
 
 # point_0012/nucleus_*.h5 -> point_0012.tar (not compressed)
 chromattice pack -i "$OUTDIR"

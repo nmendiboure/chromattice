@@ -98,8 +98,13 @@ How it works: [msd.md](msd.md).
 
 ### On the cluster (CC-IN2P3)
 
-A scan is too big for a PC. Put your own paths in the 3 scripts of
-`bash/in2p3/` (`SCAN_YAML`, `OUTDIR`, `CONDA_ROOT`), then from that folder:
+A scan is too big for a PC. Install chromattice on the cluster as on your
+machine ([README](../README.md)). Run `uv sync` on the login node, where
+there is internet: the jobs only activate `.venv`. If the home has a small
+quota, set `UV_CACHE_DIR` to a larger storage before.
+
+Put your own paths in `bash/in2p3/submit_scan.sh` (`CHROMATTICE_SRC`,
+`SCAN_YAML`, `OUTDIR`), then from that folder:
 
 | Step | Command |
 |---|---|

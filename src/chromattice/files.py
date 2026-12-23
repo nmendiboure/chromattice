@@ -10,7 +10,7 @@ from chromattice import __version__
 from chromattice.genome import CHROMOSOMES, TYPE_NAMES
 from chromattice.lattice import BEAD
 
-# At the root of the repository: needs `pip install -e` (environment.yml)
+# At the root of the repository: needs an editable install (`uv sync`)
 RESOURCES = Path(__file__).parents[2] / "resources"
 
 

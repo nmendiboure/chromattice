@@ -31,14 +31,20 @@ SCAN_NAME=${1:?usage: $0 SCAN_NAME N_SHARDS [WHICH]}
 N_SHARDS=${2:?usage: $0 SCAN_NAME N_SHARDS [WHICH]}
 WHICH=${3:-0-$((N_SHARDS - 1))}
 
-SCAN_YAML=/sps/lbmc/nmendibo/chromattice-src/configs/scan.yaml
+CHROMATTICE_SRC=/sps/lbmc/nmendibo/chromattice-src
+SCAN_YAML=${CHROMATTICE_SRC}/configs/scan.yaml
 OUTDIR=/sps/lbmc/nmendibo/chromattice-data/scans/${SCAN_NAME}
+
+if [ ! -x "$CHROMATTICE_SRC/.venv/bin/chromattice" ]; then
+    echo "no .venv in $CHROMATTICE_SRC: run uv sync there" >&2
+    exit 1
+fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 mkdir -p "$OUTDIR"
 cd "$OUTDIR"  # the logs go there
 
-export SCAN_YAML OUTDIR N_SHARDS
+export CHROMATTICE_SRC SCAN_YAML OUTDIR N_SHARDS
 echo "scan ${SCAN_YAML}"
 echo "  -> ${OUTDIR}"
 echo "  shards ${WHICH} of 0-$((N_SHARDS - 1))"

@@ -14,6 +14,7 @@
 set -euo pipefail
 
 : "${SCAN_YAML:?set by submit_scan.sh}"
+: "${CHROMATTICE_SRC:?set by submit_scan.sh}"
 : "${OUTDIR:?set by submit_scan.sh}"
 : "${N_SHARDS:?set by submit_scan.sh}"
 : "${SLURM_ARRAY_TASK_ID:?must run as a Slurm job array}"
@@ -23,9 +24,8 @@ export OMP_NUM_THREADS=1
 export MKL_NUM_THREADS=1
 export NUMBA_NUM_THREADS=1
 
-CONDA_ROOT=/pbs/home/n/nmendiboure/miniforge3
-source "$CONDA_ROOT/etc/profile.d/conda.sh"
-conda activate chromattice
+# Made by `uv sync` on the login node: a job downloads nothing
+source "$CHROMATTICE_SRC/.venv/bin/activate"
 
 echo "[$(date)] shard ${SLURM_ARRAY_TASK_ID}/$((N_SHARDS - 1)) on $(hostname)," \
      "${SLURM_CPUS_PER_TASK} cores"
