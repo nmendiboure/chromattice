@@ -10,10 +10,10 @@ import numpy as np
 import pandas as pd
 from scipy.spatial import cKDTree
 
-from chromattice.files import read_config
-from chromattice.genome import CHROMOSOMES
-from chromattice.pool import make_pool
-from chromattice.trace import code_version, list_nuclei, now
+from chromattice.model.genome import CHROMOSOMES
+from chromattice.records.files import read_config
+from chromattice.records.trace import code_version, list_nuclei, now
+from chromattice.run.pool import make_pool
 
 # Bin sizes of the .mcool, in bp (only the multiples of the bead size)
 RESOLUTIONS = (4_000, 5_000, 10_000, 20_000, 40_000)

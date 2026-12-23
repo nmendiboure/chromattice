@@ -3,8 +3,8 @@
 import numpy as np
 import pytest
 
-from chromattice.genome import make_genome
-from chromattice.loops import MIN_SIZE, draw_loops, site_heights
+from chromattice.model.genome import make_genome
+from chromattice.model.loops import MIN_SIZE, draw_loops, site_heights
 
 BEAD_BP = 2000
 CONFIG = {"cohesins_per_mb": 25, "active_sites": 0.56}

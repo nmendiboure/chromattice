@@ -7,11 +7,11 @@ import numpy as np
 import pytest
 import yaml
 
-from chromattice.files import nucleus_path
-from chromattice.msd import (
+from chromattice.analysis.msd import (
     fit_step, follow, measure_msd, msd_2d, read_reference,
 )
-from chromattice.simulate import simulate
+from chromattice.records.files import nucleus_path
+from chromattice.run.simulate import simulate
 
 CONFIG = Path(__file__).parents[1] / "configs" / "test.yaml"
 

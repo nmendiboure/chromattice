@@ -10,10 +10,10 @@ import random
 import sys
 from pathlib import Path
 
-from chromattice.files import export_gsd, load_config, nucleus_path
-from chromattice.genome import CHROMOSOMES
-from chromattice.mesh import make_sphere
-from chromattice.simulate import simulate, simulate_many
+from chromattice.model.genome import CHROMOSOMES
+from chromattice.plots.mesh import make_sphere
+from chromattice.records.files import export_gsd, load_config, nucleus_path
+from chromattice.run.simulate import simulate, simulate_many
 
 # The modules with pandas or matplotlib are imported only when used: they are
 # slow to load
@@ -96,7 +96,7 @@ def write_sphere(config, folder):
 
 
 def draw(paths, plot_format):
-    from chromattice.plot import plot_nucleus
+    from chromattice.plots.nucleus import plot_nucleus
 
     for path in paths:
         folder = plot_nucleus(path, plot_format)
@@ -199,7 +199,7 @@ def add_mesh(commands):
 # Compare them with experiments
 
 def hic(args):
-    from chromattice.hic import make_hic
+    from chromattice.analysis.hic import make_hic
 
     output = args.input / "hic.mcool"
     make_hic(args.input, output, args.contact_nm, args.workers)
@@ -215,7 +215,7 @@ def add_hic(commands):
 
 
 def compare(args):
-    from chromattice.compare import compare
+    from chromattice.analysis.compare import compare
 
     folder = args.input / "compare"
     compare(args.input / "hic.mcool", args.experiment, folder,
@@ -234,7 +234,7 @@ def add_compare(commands):
 
 
 def msd(args):
-    from chromattice.msd import measure_msd
+    from chromattice.analysis.msd import measure_msd
 
     output = args.input / "msd"
     measure_msd(args.input, output, args.nuclei, args.steps, args.every,
@@ -260,7 +260,7 @@ def add_msd(commands):
 # Search for the best settings
 
 def scan(args):
-    from chromattice.scan import run_scan
+    from chromattice.run.scan import run_scan
 
     folder = args.output or default_folder(args.config)
     if not 0 <= args.shard < args.shards:
@@ -288,7 +288,7 @@ def add_scan(commands):
 
 
 def pack(args):
-    from chromattice.scan import pack_scan
+    from chromattice.run.scan import pack_scan
 
     pack_scan(args.input)
     print(f"Packed in {args.input}")
@@ -302,7 +302,7 @@ def add_pack(commands):
 
 
 def score(args):
-    from chromattice.score import score_scan
+    from chromattice.analysis.score import score_scan
 
     viewpoint = args.viewpoint and read_viewpoint(args.viewpoint)
     score_scan(args.input, args.experiment, args.workers, args.contact_nm,

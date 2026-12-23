@@ -7,12 +7,12 @@ import numpy as np
 import yaml
 
 from chromattice import __version__
-from chromattice.genome import CHROMOSOMES, TYPE_NAMES
-from chromattice.lattice import BEAD
-from chromattice.trace import code_version
+from chromattice.model.genome import CHROMOSOMES, TYPE_NAMES
+from chromattice.model.lattice import BEAD
+from chromattice.records.trace import code_version
 
 # At the root of the repository: needs an editable install (`uv sync`)
-RESOURCES = Path(__file__).parents[2] / "resources"
+RESOURCES = Path(__file__).parents[3] / "resources"
 
 
 SETTINGS = {"bead_bp", "nucleus", "chromatin", "loops", "nucleolus",

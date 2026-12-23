@@ -46,29 +46,43 @@ The settings are in `configs/g2m_2kb.yaml`. All the commands:
 
 ## Code
 
-| File in `src/chromattice/` | Content                                       |
-|----------------------------|-----------------------------------------------|
-| `genome.py`                | the 16 chromosomes, cut into beads            |
-| `lattice.py`               | the grid and the possible moves               |
-| `rules.py`                 | nucleus, nucleolus, SPB, telomeres            |
-| `start.py`                 | starting position                             |
-| `loops.py`                 | cohesin loops, drawn for each nucleus         |
-| `engine.py`                | the Monte Carlo moves                         |
-| `simulate.py`              | one nucleus, or many in parallel              |
-| `files.py`                 | HDF5 and GSD files                            |
-| `trace.py`                 | signature, version and date of the results    |
-| `mesh.py`                  | sphere of the nucleus for OVITO, with Blender |
-| `hic.py`                   | the Hi-C map                                  |
-| `bootstrap.py`             | noise: what other nuclei would have given     |
-| `compare.py`               | comparison with a real map, figures           |
-| `figures.py`               | colors and style shared by the figures        |
-| `plot.py`                  | distance map of one nucleus                   |
-| `msd.py`                   | locus motion, duration of one step            |
-| `scan.py`                  | the points of a scan, simulated and packed    |
-| `score.py`                 | scores of a scan, tables and figures          |
-| `cli.py`                   | the `chromattice` command                     |
-| `pool.py`                  | several processes, or one for debugging       |
-| `fonts/`                   | replaces Arial where it is not installed      |
+In `src/chromattice/`, one folder per question. `cli.py` holds the
+`chromattice` command.
+
+| `model/` | What is a nucleus, how does it move? |
+|---|---|
+| `genome.py` | the 16 chromosomes, cut into beads |
+| `lattice.py` | the grid and the possible moves |
+| `rules.py` | nucleus, nucleolus, SPB, telomeres |
+| `loops.py` | cohesin loops, drawn for each nucleus |
+| `start.py` | starting position |
+| `engine.py` | the Monte Carlo moves |
+
+| `run/` | Launch simulations |
+|---|---|
+| `simulate.py` | one nucleus, or many in parallel |
+| `scan.py` | the points of a scan, simulated and packed |
+| `pool.py` | several processes, or one for debugging |
+
+| `analysis/` | Measure, compare with experiments |
+|---|---|
+| `hic.py` | the Hi-C map |
+| `bootstrap.py` | noise: what other nuclei would have given |
+| `compare.py` | comparison with a real map, figures |
+| `score.py` | scores of a scan, tables and figures |
+| `msd.py` | locus motion, duration of one step |
+
+| `records/` | What is written, where it comes from |
+|---|---|
+| `files.py` | HDF5 and GSD files, settings |
+| `trace.py` | signature, version and date of the results |
+
+| `plots/` | Show |
+|---|---|
+| `style.py` | colors, font and style shared by the figures |
+| `nucleus.py` | distance map of one nucleus |
+| `mesh.py` | sphere of the nucleus for OVITO, with Blender |
+| `fonts/` | replaces Arial where it is not installed |
 
 | Elsewhere | |
 |---|---|

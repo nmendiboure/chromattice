@@ -5,7 +5,7 @@ import shutil
 import numpy as np
 import pytest
 
-from chromattice.mesh import make_sphere
+from chromattice.plots.mesh import make_sphere
 
 
 @pytest.mark.skipif(not shutil.which("blender"), reason="needs Blender")

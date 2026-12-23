@@ -9,8 +9,8 @@ of them.
 import numpy as np
 import pandas as pd
 
-from chromattice.files import RESOURCES
-from chromattice.genome import CHROMOSOMES
+from chromattice.model.genome import CHROMOSOMES
+from chromattice.records.files import RESOURCES
 
 PEAKS_FILE = RESOURCES / "scc1_peaks.tsv"
 MIN_SIZE = 3  # beads

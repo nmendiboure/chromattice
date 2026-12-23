@@ -15,15 +15,15 @@ import numpy as np
 import pandas as pd
 import yaml
 
-from chromattice import compare
-from chromattice.bootstrap import add_up, bin_starts, stack_nuclei
-from chromattice.figures import (
+from chromattice.analysis import compare
+from chromattice.analysis.bootstrap import add_up, bin_starts, stack_nuclei
+from chromattice.analysis.hic import find_contacts
+from chromattice.plots.style import (
     GREY, GRID, INK, LIGHT_GREY, NEXT_BEST, SIM, WIDTH, save, set_style,
 )
-from chromattice.hic import find_contacts
-from chromattice.pool import make_pool
-from chromattice.scan import find_nuclei, open_tar, point_config
-from chromattice.trace import code_version, now
+from chromattice.records.trace import code_version, now
+from chromattice.run.pool import make_pool
+from chromattice.run.scan import find_nuclei, open_tar, point_config
 
 # A ratio known better than 5 % does not weigh more than one known to 5 %
 NOISE_FLOOR = 0.05

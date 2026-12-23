@@ -24,9 +24,9 @@ import pandas as pd
 import yaml
 from scipy.stats import qmc
 
-from chromattice.files import load_config, nucleus_path
-from chromattice.pool import run_jobs
-from chromattice.simulate import simulate
+from chromattice.records.files import load_config, nucleus_path
+from chromattice.run.pool import run_jobs
+from chromattice.run.simulate import simulate
 
 
 # Settings of the points

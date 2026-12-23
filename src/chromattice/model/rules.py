@@ -9,8 +9,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from chromattice.genome import CENTROMERE, DNA, RDNA, TELOMERE, TYPE_NAMES
-from chromattice.lattice import BEAD
+from chromattice.model.genome import CENTROMERE, DNA, RDNA, TELOMERE, TYPE_NAMES
+from chromattice.model.lattice import BEAD
 
 
 @dataclass

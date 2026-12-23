@@ -9,7 +9,7 @@ frames of one nucleus look alike.
 import numpy as np
 from scipy.sparse import csr_array
 
-from chromattice.genome import CHROMOSOMES
+from chromattice.model.genome import CHROMOSOMES
 
 N_DRAWS = 30  # gives the noise to within 1 / sqrt(2 * 30) = 13 %
 

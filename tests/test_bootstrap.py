@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from chromattice import bootstrap
+from chromattice.analysis import bootstrap
 
 
 def test_noise_of_a_sum(monkeypatch):

@@ -6,8 +6,8 @@ from typing import NamedTuple
 import numpy as np
 from numba import njit
 
-from chromattice.genome import TELOMERE
-from chromattice.lattice import (
+from chromattice.model.genome import TELOMERE
+from chromattice.model.lattice import (
     BEAD, BOND_MAP, CHAIN_END, MOVES, N_MOVES, SYMMETRIES,
 )
 

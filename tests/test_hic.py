@@ -9,13 +9,13 @@ import numpy as np
 import pytest
 import yaml
 
-from chromattice.bootstrap import add_up
-from chromattice.compare import (
+from chromattice.analysis.bootstrap import add_up
+from chromattice.analysis.compare import (
     balance, compare, find_arms, find_ratios, make_maps, read_contacts,
     read_counts,
 )
-from chromattice.hic import make_hic
-from chromattice.simulate import simulate_many
+from chromattice.analysis.hic import make_hic
+from chromattice.run.simulate import simulate_many
 
 CONFIG = Path(__file__).parents[1] / "configs" / "test.yaml"
 CONTACT_NM = 100

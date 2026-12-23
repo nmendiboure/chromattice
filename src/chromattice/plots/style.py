@@ -7,7 +7,7 @@ import numpy as np
 from matplotlib import font_manager
 from matplotlib.colors import LinearSegmentedColormap
 
-from chromattice.genome import CHROMOSOMES
+from chromattice.model.genome import CHROMOSOMES
 
 EXP, SIM, NEXT_BEST = "#257de0", "#f47230", "#f9b998"
 INK, GREY, LIGHT_GREY, GRID = "#191919", "#9c9c9c", "#c4c4c4", "#e4e4e4"

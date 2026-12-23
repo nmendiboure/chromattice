@@ -5,9 +5,9 @@ from pathlib import Path
 import numpy as np
 import yaml
 
-from chromattice.genome import DNA
-from chromattice.simulate import make_world
-from chromattice.start import place_chromosomes
+from chromattice.model.genome import DNA
+from chromattice.model.start import place_chromosomes
+from chromattice.run.simulate import make_world
 
 CONFIG = Path(__file__).parents[1] / "configs" / "g2m_2kb.yaml"
 

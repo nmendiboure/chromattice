@@ -6,8 +6,8 @@ import pytest
 from matplotlib import font_manager
 
 from chromattice.cli import main
-from chromattice.figures import find_font
-from chromattice.plot import distance_map
+from chromattice.plots.nucleus import distance_map
+from chromattice.plots.style import find_font
 
 
 def test_font_is_found():

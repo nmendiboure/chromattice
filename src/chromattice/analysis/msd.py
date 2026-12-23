@@ -13,13 +13,13 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from chromattice import engine
-from chromattice.figures import EXP, GRID, SIM, WIDTH, save, set_style
-from chromattice.files import RESOURCES, read_config
-from chromattice.genome import CHROMOSOMES, make_genome
-from chromattice.pool import make_pool
-from chromattice.simulate import make_engine, make_world
-from chromattice.trace import code_version, list_nuclei, now
+from chromattice.model import engine
+from chromattice.model.genome import CHROMOSOMES, make_genome
+from chromattice.plots.style import EXP, GRID, SIM, WIDTH, save, set_style
+from chromattice.records.files import RESOURCES, read_config
+from chromattice.records.trace import code_version, list_nuclei, now
+from chromattice.run.pool import make_pool
+from chromattice.run.simulate import make_engine, make_world
 
 REFERENCE = RESOURCES / "herbert2017_msd.tsv"
 # Gr4 is left out of the fit: it sits 20 kb from a telomere, and our

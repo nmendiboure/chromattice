@@ -14,16 +14,16 @@ import numpy as np
 import pandas as pd
 from matplotlib.colors import LogNorm
 
-from chromattice.bootstrap import draw_maps, stack_nuclei
-from chromattice.figures import (
+from chromattice.analysis.bootstrap import draw_maps, stack_nuclei
+from chromattice.analysis.hic import nuclei_path, read_nuclei
+from chromattice.model.genome import (
+    CHROMOSOMES, RDNA_CHROMOSOME, RDNA_END, RDNA_START, make_genome,
+)
+from chromattice.plots.style import (
     BLUE_RED, EXP, GREY, GRID, HIC, INK, SIM, WIDTH, label_chromosomes, save,
     set_style,
 )
-from chromattice.genome import (
-    CHROMOSOMES, RDNA_CHROMOSOME, RDNA_END, RDNA_START, make_genome,
-)
-from chromattice.hic import nuclei_path, read_nuclei
-from chromattice.trace import code_version, now
+from chromattice.records.trace import code_version, now
 
 NAMES = list(CHROMOSOMES)
 BANDS_KB = (10, 20, 40, 80, 160, 320, 640, 1500)

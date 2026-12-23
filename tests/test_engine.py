@@ -3,10 +3,10 @@
 import numpy as np
 import pytest
 
-from chromattice import engine
-from chromattice.genome import CENTROMERE, DNA, RDNA, TELOMERE, Genome
-from chromattice.genome import make_genome
-from chromattice.lattice import (
+from chromattice.model import engine
+from chromattice.model.genome import CENTROMERE, DNA, RDNA, TELOMERE, Genome
+from chromattice.model.genome import make_genome
+from chromattice.model.lattice import (
     BONDS, CHAIN_END, MOVES, N_BONDS, N_MOVES, Lattice, bending_energies,
 )
 

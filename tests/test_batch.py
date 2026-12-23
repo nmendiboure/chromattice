@@ -8,10 +8,10 @@ import h5py
 import pytest
 import yaml
 
-from chromattice.files import load_config, nucleus_path
-from chromattice.pool import make_pool
-from chromattice.simulate import simulate, simulate_many
-from chromattice.trace import signature
+from chromattice.records.files import load_config, nucleus_path
+from chromattice.records.trace import signature
+from chromattice.run.pool import make_pool
+from chromattice.run.simulate import simulate, simulate_many
 
 CONFIG = Path(__file__).parents[1] / "configs" / "test.yaml"
 

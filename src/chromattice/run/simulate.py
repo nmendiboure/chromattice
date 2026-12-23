@@ -6,14 +6,14 @@ from functools import partial
 import numpy as np
 import yaml
 
-from chromattice import engine, rules
-from chromattice.files import create_h5, nucleus_path
-from chromattice.genome import DNA, make_genome
-from chromattice.lattice import Lattice, bending_energies
-from chromattice.loops import draw_loops
-from chromattice.pool import run_jobs
-from chromattice.start import place_chromosomes
-from chromattice.trace import code_version, list_nuclei, now, signature
+from chromattice.model import engine, rules
+from chromattice.model.genome import DNA, make_genome
+from chromattice.model.lattice import Lattice, bending_energies
+from chromattice.model.loops import draw_loops
+from chromattice.model.start import place_chromosomes
+from chromattice.records.files import create_h5, nucleus_path
+from chromattice.records.trace import code_version, list_nuclei, now, signature
+from chromattice.run.pool import run_jobs
 
 
 # The warmup goes by blocks of this many steps: beads one by one, then pivots.

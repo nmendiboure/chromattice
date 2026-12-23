@@ -5,7 +5,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from scipy.spatial.distance import cdist
 
-from chromattice.figures import HIC, label_chromosomes, save, set_style
+from chromattice.plots.style import HIC, label_chromosomes, save, set_style
 
 BIN_KB = 10
 

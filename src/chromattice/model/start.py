@@ -5,8 +5,8 @@
 3. If an arm is trapped, start again from 1.
 """
 
-from chromattice.genome import CHROMOSOMES
-from chromattice.lattice import MOVES, N_MOVES
+from chromattice.model.genome import CHROMOSOMES
+from chromattice.model.lattice import MOVES, N_MOVES
 
 SPACING = 4  # between two rods, in lattice units
 MAX_ROUNDS = 100_000

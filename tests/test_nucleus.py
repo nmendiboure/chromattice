@@ -8,9 +8,9 @@ import numpy as np
 import pytest
 import yaml
 
-from chromattice.files import export_gsd
-from chromattice.genome import CENTROMERE, RDNA, TELOMERE
-from chromattice.simulate import plan_warmup, simulate
+from chromattice.model.genome import CENTROMERE, RDNA, TELOMERE
+from chromattice.records.files import export_gsd
+from chromattice.run.simulate import plan_warmup, simulate
 
 CONFIG = Path(__file__).parents[1] / "configs" / "test.yaml"
 

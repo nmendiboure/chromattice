@@ -47,7 +47,7 @@ def list_nuclei(folder):
 @cache
 def code_version():
     """Version and git commit, '+' if src/ has changes not committed."""
-    git = ["git", "-C", str(Path(__file__).parent)]
+    git = ["git", "-C", str(Path(__file__).parents[1])]  # src/chromattice
     try:
         commit = subprocess.run([*git, "rev-parse", "--short", "HEAD"],
                                 capture_output=True, text=True, check=True)
