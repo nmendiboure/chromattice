@@ -47,16 +47,22 @@ A nucleus must **forget its starting position**, or the result would
 depend on how we placed the chromosomes. So nothing is saved at first: this
 is the warmup.
 
-| Phase | Steps | What happens |
-|---|---|---|
-| Start | | chromosomes grow from the SPB side, each arm up or down at random |
-| Warmup 1 | 200 000 | telomeres free, so the arms can turn |
-| Warmup 2 | 200 000 | telomeres tied back to the wall, little by little |
-| Warmup 3 | 300 000 | all the rules |
-| Saved | 200 000 | 20 frames, one every 10 000 steps |
+| Phase | Setting | Steps | What happens |
+|---|---|---|---|
+| Start | | | chromosomes grow from the SPB side, each arm up or down at random |
+| Warmup 1 | `warmup.free_telomeres_steps` | 200 000 | telomeres free, so the arms can turn |
+| Warmup 2 | `warmup.retie_telomeres_steps` | 200 000 | telomeres tied back to the wall, little by little |
+| Warmup 3 | `warmup.equilibration_steps` | 300 000 | all the rules |
+| Production | `production.frames` x `production.steps_per_frame` | 200 000 | 20 frames, one every 10 000 steps |
 
-Settings: `run:` in [`configs/g2m_2kb.yaml`](../configs/g2m_2kb.yaml). One
-nucleus takes a few minutes on one core.
+In all, 700 000 steps of warmup and 200 000 of production. Settings:
+`warmup:` and `production:` in
+[`configs/g2m_2kb.yaml`](../configs/g2m_2kb.yaml). One nucleus takes a few
+minutes on one core.
+
+The warmup goes by blocks of 10 000 steps: beads one by one, then pivots.
+Each block of warmup 2 pulls the telomeres harder than the last, so give it
+at least 100 000 steps.
 
 **Does it forget?** Yes: nuclei started with the two arms of each
 chromosome apart, or side by side, end up the same.
@@ -73,4 +79,4 @@ also turns whole chain ends at once, with the same Metropolis rule. The
 arms forget the start in ~300 000 steps instead of ~2 million.
 
 A pivot is not a real motion (the arm jumps through others), so there are
-none once frames are saved.
+none in the production.

@@ -25,7 +25,10 @@ CONTACT_NM = 100
 def settings_path(tmp_path):
     """A tiny scan: base + 4 points, x 3 nuclei, very short runs."""
     base = yaml.safe_load(CONFIG.read_text())
-    base["run"] = {"warmup_steps": 0, "frames": 2, "steps_per_frame": 100}
+    base["warmup"] = {
+        "free_telomeres_steps": 0, "retie_telomeres_steps": 0,
+        "equilibration_steps": 0, "pivots_per_step": 0}
+    base["production"] = {"frames": 2, "steps_per_frame": 100}
     (tmp_path / "base.yaml").write_text(yaml.safe_dump(base))
     settings = {
         "base": "base.yaml", "seed": 1, "points": 4, "nuclei": 3,

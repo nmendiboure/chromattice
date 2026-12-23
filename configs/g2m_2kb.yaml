@@ -37,10 +37,13 @@ telomeres:
   slow_kb: 40               # length of these slow ends, kb
 
 # 1 step = each bead tries to move once, on average
-run:
-  warmup_steps: 700_000     # forget the starting position, nothing is saved
-  loose_steps: 200_000      # first: telomeres free, so the arms can turn
-  retie_steps: 200_000      # then tied back to the wall little by little
-  pivots_per_step: 200      # all along: chain ends turned as a whole
-  frames: 20                # positions saved to the file
-  steps_per_frame: 10_000   # steps between two frames
+
+warmup:                           # forget the starting position, nothing is saved
+  free_telomeres_steps: 200_000   # 1. telomeres free, so the arms can turn
+  retie_telomeres_steps: 200_000  # 2. tied back to the wall little by little
+  equilibration_steps: 300_000    # 3. all the rules
+  pivots_per_step: 200            # in the 3 phases: chain ends turned as a whole
+
+production:                       # after the warmup: no pivots, frames are saved
+  frames: 20                      # positions saved to the file
+  steps_per_frame: 10_000         # steps between two frames

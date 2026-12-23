@@ -41,6 +41,22 @@ The real map (`real_map.mcool` below) is in the repository:
 
 Stopped with Ctrl+C? Run the same `batch` again: finished nuclei are kept.
 
+### Old configs
+
+Configs made before `warmup:` and `production:` have a `run:` section. They
+are refused; to convert one:
+
+| Before, in `run:` | Now |
+|---|---|
+| `loose_steps` | `warmup.free_telomeres_steps` |
+| `retie_steps` | `warmup.retie_telomeres_steps` |
+| `warmup_steps` - `loose_steps` - `retie_steps` | `warmup.equilibration_steps` |
+| `pivots_per_step` | `warmup.pivots_per_step` |
+| `frames`, `steps_per_frame` | same names in `production` |
+
+Nuclei already simulated can still be read by `hic`, `compare`, `msd` and
+`score`, but not completed by `batch` or `scan`: use another folder.
+
 ## Look in 3D
 
 | Command | Writes |

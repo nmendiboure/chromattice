@@ -84,7 +84,10 @@ def run(args):
     output = args.output
     if output is None:
         output = nucleus_path(default_folder(args.config), args.seed)
-    simulate(config, args.seed, output)
+    try:
+        simulate(config, args.seed, output)
+    except ValueError as error:
+        sys.exit(str(error))
     print(f"Saved in {output}")
 
 

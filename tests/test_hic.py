@@ -23,8 +23,10 @@ def folder(tmp_path_factory):
     """Two small nuclei and their Hi-C map."""
     folder = tmp_path_factory.mktemp("data")
     config = yaml.safe_load(CONFIG.read_text())
-    config["run"] = {
-        "warmup_steps": 1000, "frames": 5, "steps_per_frame": 500}
+    config["warmup"] = {
+        "free_telomeres_steps": 0, "retie_telomeres_steps": 0,
+        "equilibration_steps": 1000, "pivots_per_step": 0}
+    config["production"] = {"frames": 5, "steps_per_frame": 500}
     simulate_many(config, 2, folder, workers=2)
     make_hic(folder, folder / "hic.mcool", CONTACT_NM, workers=2)
     return folder

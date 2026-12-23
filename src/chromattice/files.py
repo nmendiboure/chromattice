@@ -28,7 +28,7 @@ def create_h5(path, config, seed, genome, lattice, geometry, loops):
     if lattice.half > 127:
         raise ValueError("Nucleus too large: positions do not fit in 1 byte")
     file.create_dataset(
-        "positions", (config["run"]["frames"], n_beads, 3), np.int8,
+        "positions", (config["production"]["frames"], n_beads, 3), np.int8,
         chunks=(1, n_beads, 3), compression="gzip",
     )
     file["chromosome"] = genome.chromosome  # 0 to 15

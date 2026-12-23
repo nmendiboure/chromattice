@@ -28,7 +28,7 @@ from scipy.stats import qmc
 
 from chromattice.files import nucleus_path
 from chromattice.pool import make_pool
-from chromattice.simulate import simulate
+from chromattice.simulate import check_config, simulate
 
 
 # Settings of the points
@@ -166,6 +166,7 @@ def run_scan(settings_path, folder, shard, n_shards, workers):
     just run it again.
     """
     settings = read_settings(settings_path)
+    check_config(settings["base"])
     points = prepare_folder(settings, folder)
     # Nucleus by nucleus: if a run stops, all the points still have the
     # same nuclei, and can be compared. Shard 0 does the first nuclei of

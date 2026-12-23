@@ -10,7 +10,7 @@ import yaml
 
 from chromattice.files import export_gsd
 from chromattice.genome import CENTROMERE, RDNA, TELOMERE
-from chromattice.simulate import simulate
+from chromattice.simulate import plan_warmup, simulate
 
 CONFIG = Path(__file__).parents[1] / "configs" / "test.yaml"
 
@@ -38,7 +38,7 @@ def nucleus(path):
 
 
 def test_all_frames_are_saved(nucleus, config):
-    assert len(nucleus["positions"]) == config["run"]["frames"]
+    assert len(nucleus["positions"]) == config["production"]["frames"]
     assert (nucleus["positions"][0] != nucleus["positions"][-1]).any()
 
 
@@ -106,9 +106,20 @@ def test_loops_are_closed(nucleus):
     assert distance.mean() < 2
 
 
+def test_warmup_phases_follow_each_other():
+    assert plan_warmup({
+        "free_telomeres_steps": 10_000, "retie_telomeres_steps": 20_000,
+        "equilibration_steps": 25_000,
+    }) == [(10_000, 0), (10_000, 0), (10_000, 0.5),
+           (10_000, 1), (10_000, 1), (5_000, 1)]
+
+
 def test_seed_decides_everything(config, tmp_path):
-    config = config | {"run": {
-        "warmup_steps": 0, "frames": 2, "steps_per_frame": 100}}
+    config = config | {
+        "warmup": config["warmup"] | {
+            "free_telomeres_steps": 0, "retie_telomeres_steps": 0,
+            "equilibration_steps": 100},
+        "production": {"frames": 2, "steps_per_frame": 100}}
     last = []
     for k, seed in enumerate((1, 1, 2)):
         path = tmp_path / f"{k}.h5"

@@ -17,7 +17,10 @@ CONFIG = Path(__file__).parents[1] / "configs" / "test.yaml"
 @pytest.fixture
 def config():
     config = yaml.safe_load(CONFIG.read_text())
-    config["run"] = {"warmup_steps": 0, "frames": 2, "steps_per_frame": 100}
+    config["warmup"] = {
+        "free_telomeres_steps": 0, "retie_telomeres_steps": 0,
+        "equilibration_steps": 0, "pivots_per_step": 0}
+    config["production"] = {"frames": 2, "steps_per_frame": 100}
     return config
 
 
@@ -49,6 +52,13 @@ def test_settings_are_never_mixed(config, tmp_path):
     config["nucleus"]["density"] = 0.05
     with pytest.raises(ValueError, match="other settings"):
         simulate_many(config, 2, tmp_path, workers=1)
+
+
+def test_old_format_is_refused(config, tmp_path):
+    del config["warmup"], config["production"]
+    config["run"] = {"warmup_steps": 0, "frames": 2, "steps_per_frame": 100}
+    with pytest.raises(ValueError, match="equilibration_steps"):
+        simulate_many(config, 1, tmp_path, workers=1)
 
 
 def test_one_failure_does_not_stop_the_others(config, tmp_path):
