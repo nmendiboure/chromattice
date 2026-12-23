@@ -271,17 +271,24 @@ def plot_chromosomes(maps, folder):
     in_chromosome = np.eye(len(NAMES))[maps.chromosome].T
     sim, exp = (in_chromosome @ m @ in_chromosome.T
                 for m in (maps.sim, maps.exp))
-    ratio = np.divide(sim, exp, out=np.full_like(sim, np.nan), where=exp > 0)
+    ratio = np.divide(sim, exp, out=np.full_like(sim, np.nan),
+                      where=(sim > 0) & (exp > 0))
+    # The bar goes from the lowest to the highest ratio (at least 10 % around
+    # 1). Same strength of color for 1.5 times too many and 1.5 times too few
+    low = min(np.nanmin(ratio), 1 / 1.1)
+    high = max(np.nanmax(ratio), 1.1)
+    limit = max(high, 1 / low)
 
     figure, ax = plt.subplots(figsize=(4.6, 3.8), layout="constrained")
-    image = ax.imshow(ratio, norm=LogNorm(1 / 4, 4), cmap=BLUE_RED)
+    image = ax.imshow(ratio, norm=LogNorm(1 / limit, limit), cmap=BLUE_RED)
     ax.set_xticks(range(len(NAMES)), NAMES, rotation=90)
     ax.set_yticks(range(len(NAMES)), NAMES)
     ax.tick_params(length=0)
     ax.spines[:].set_visible(False)
     ax.set_title("Contacts in each pair of chromosomes")
-    bar = figure.colorbar(image, shrink=0.8, extend="both")
-    bar.set_ticks([1 / 4, 1 / 2, 1, 2, 4], labels=["¼", "½", "1", "2", "4"])
+    bar = figure.colorbar(image, shrink=0.8)
+    bar.ax.set_ylim(low, high)
+    bar.set_ticks([low, 1, high], labels=[f"{low:.2f}", "1", f"{high:.2f}"])
     bar.minorticks_off()
     bar.set_label("Simulation / experiment")
     bar.outline.set_visible(False)
