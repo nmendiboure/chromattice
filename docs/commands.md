@@ -147,17 +147,62 @@ How it works: [msd.md](msd.md).
 
 ### On the cluster (CC-IN2P3)
 
-A scan is too big for a PC. Install chromattice there too
-([README](../README.md)), on the login node: the jobs have no internet. Put
-your own paths in `bash/in2p3/submit_scan.sh`, then from that folder:
+A scan is too big for a PC, so it is cut in shards: **a shard is one part of
+the scan, run by one node of the cluster**. All the shards write in the same
+folder.
+
+**Prepare**, once, on the login node (the jobs have no internet):
+
+1. Install chromattice there, as in the [README](../README.md).
+2. In `bash/in2p3/submit_scan.sh`, put your own paths: `CHROMATTICE_SRC`
+   (the code) and `OUTDIR` (the results, on a large disk).
+3. Set the scan in `configs/scan.yaml`, in the copy on the cluster.
+
+**Run**, from `bash/in2p3/`:
 
 | Step | Command |
 |---|---|
-| 1. Start the scan, cut in N shards (one node each) | `./submit_scan.sh <name> <N>` |
-| 2. Something failed? Same command: only the missing nuclei run | `./submit_scan.sh <name> <N>` |
-| 3. Copy the scores to the PC | `rsync -av <user>@cca.in2p3.fr:<scans folder>/<name>/score <local folder>/` |
+| 1. Pilot: only the first of N shards. Take a large N, to make it short | `./submit_scan.sh <name> <N> pilot` |
+| 2. Follow the jobs | `squeue -u $USER` |
+| 3. Once all its jobs have ended, start the whole scan. The nuclei of the pilot are kept, and N can change | `./submit_scan.sh <name> <N>` |
+| 4. Copy the scores to the PC | `rsync -av <user>@cca.in2p3.fr:<scans folder>/<name>/score <local folder>/` |
 
-`pack` and `score` run by themselves at the end of the scan. The nuclei stay
-on the cluster. To look at one point, copy its
-`point_0012.tar` and open it with `tar xf point_0012.tar`: `hic` and
-`compare` then work on the folder `point_0012`.
+**Choose N** with the pilot. Its log gives the number of nuclei of the shard
+and the minutes for each. Then, for the whole scan:
+
+    hours per shard = (points + 1) x nuclei x minutes each / 60 / cores / N
+
+Take N so that this stays well below the time limit. The time limit
+(`--time`) and the cores (`--cpus-per-task`) are at the top of
+`run_scan_shard.sh`.
+
+**The jobs.** Each submission starts one job per shard, then a last one,
+`run_pack.sh`, which runs `pack` and `score`. After a pilot, `score` may fail
+with "No point has 2 nuclei yet": this is normal.
+
+> Wait for this last job to end before submitting the same scan again: two
+> of them at once could damage the files.
+
+**In the folder of the scan:**
+
+| File | Content |
+|---|---|
+| `scan_<job>_<shard>.log` | progress of a shard, nuclei that failed |
+| `pack_<job>.log` | progress of `pack` and `score` |
+| `scan.yaml`, `points.csv` | the settings, the values of each point |
+| `point_0012.tar` | the nuclei of a point |
+| `score/` | the results: see [scoring.md](scoring.md) |
+
+**If something goes wrong:**
+
+| Problem | What to do |
+|---|---|
+| A shard failed or ran out of time | read its log, then submit the same command again: only the missing nuclei run |
+| Shards run out of time again and again | the same with a larger N |
+| More points or nuclei wanted | raise `points` or `nuclei` in `scan.yaml`, submit again with the same name |
+| "was made with another ...: use another folder" | another setting has changed: take a new name |
+| Stop everything | `scancel <job>`, for the shards and for the last job; the numbers are shown at submission and by `squeue` |
+
+To look at one point on the PC, copy its `point_0012.tar` and open it with
+`tar xf point_0012.tar`: `hic` and `compare` then work on the folder
+`point_0012`.
