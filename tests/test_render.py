@@ -1,7 +1,10 @@
 """3D pictures and movies."""
 
+import shutil
 from pathlib import Path
 
+import h5py
+import imageio_ffmpeg
 import numpy as np
 import pytest
 import yaml
@@ -26,7 +29,6 @@ def command(nucleus, **changes):
 
 
 def test_pictures(nucleus):
-    pytest.importorskip("mitsuba")
     main(command(nucleus))
     main([*command(nucleus, dna="beads", color_by="chromosome"),
           "-f", "0", "--plot-format", "pdf"])
@@ -40,16 +42,22 @@ def test_pictures(nucleus):
 
 
 def test_movie(nucleus):
-    pytest.importorskip("mitsuba")
-    ffmpeg = pytest.importorskip("imageio_ffmpeg")
     main([*command(nucleus), "-f", "all"])
     movie = nucleus.parent / "plots" / "nucleus_0001_3d.mp4"
-    n_frames, _ = ffmpeg.count_frames_and_secs(str(movie))
+    n_frames, _ = imageio_ffmpeg.count_frames_and_secs(str(movie))
     assert n_frames > 1
 
 
+def test_nucleus_without_crescent(nucleus, tmp_path):
+    old = tmp_path / nucleus.name
+    shutil.copy(nucleus, old)
+    with h5py.File(old, "a") as file:
+        del file.attrs["chromatin_center_nm"]
+    with pytest.raises(SystemExit, match="simulate it again"):
+        main(command(old))
+
+
 def test_mistakes(nucleus):
-    pytest.importorskip("mitsuba")
     with pytest.raises(SystemExit, match="no frame 9999"):
         main([*command(nucleus), "-f", "9999"])
     with pytest.raises(SystemExit, match="should be thread or beads"):

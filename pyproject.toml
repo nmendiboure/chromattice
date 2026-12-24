@@ -21,6 +21,8 @@ dependencies = [
     "pandas>=3.0",
     "cooler>=0.12",
     "matplotlib>=3.10",
+    "mitsuba>=3.10",         # 3D pictures
+    "imageio-ffmpeg>=0.8",   # movies
 ]
 
 # Installed by default by `uv sync`
@@ -29,12 +31,6 @@ dev = ["pytest>=9.0"]
 
 [project.scripts]
 chromattice = "chromattice.cli:main"
-
-[project.optional-dependencies]
-render = [
-    "imageio-ffmpeg>=0.8.2",
-    "mitsuba>=3.10.0",
-]
 
 [tool.setuptools.packages.find]
 where = ["src"]

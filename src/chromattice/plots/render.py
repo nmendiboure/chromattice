@@ -1,14 +1,16 @@
 """3D picture or movie of a nucleus, for a paper or a talk.
 
-Its look is in configs/render.yaml. Ray tracing by Mitsuba, installed with
-`uv sync --extra render`. Lengths are in nucleus radii: the nucleus is a
-sphere of radius 1.
+Its look is in configs/render.yaml. Ray tracing by Mitsuba. Lengths are
+in nucleus radii: the nucleus is a sphere of radius 1.
 """
 
 import tempfile
 from pathlib import Path
 
+import drjit
 import h5py
+import imageio_ffmpeg
+import mitsuba as mi
 import numpy as np
 from matplotlib.colors import hsv_to_rgb, to_rgb
 from PIL import Image
@@ -78,18 +80,15 @@ def draw(path, frame, style, rays, workers):
         if style[name] not in choices:
             raise ValueError(f"{name}: {style[name]}, "
                              f"should be {' or '.join(choices)}")
-    try:
-        import drjit
-        import mitsuba as mi
-    except ImportError:
-        raise RuntimeError("Mitsuba not found: run "
-                           "`uv sync --extra render`") from None
     mi.set_variant("scalar_rgb")
     mi.set_log_level(mi.LogLevel.Error)
     drjit.set_thread_count(workers)
     from mitsuba import ScalarTransform4f as Transform
 
     with h5py.File(path) as file:
+        if "chromatin_center_nm" not in file.attrs:
+            raise ValueError(f"{path}: simulated before the nucleolus became "
+                             "a crescent, simulate it again to draw it")
         n_frames = len(file["positions"])
         if not -n_frames <= frame < n_frames:
             raise ValueError(f"no frame {frame}: this nucleus has {n_frames}, "
@@ -98,9 +97,10 @@ def draw(path, frame, style, rays, workers):
         xyz = file["positions"][frame] * file.attrs["nm_per_unit"] / radius
         beads = [file[name][:]
                  for name in ("bead_type", "chromosome", "chain")]
-        bead, spb, center, axes = (
+        bead, spb, ball_center, ball_radius = (
             file.attrs[name] / radius for name in
-            ("bead_nm", "spb_nm", "nucleolus_center_nm", "nucleolus_axes_nm"))
+            ("bead_nm", "spb_nm", "chromatin_center_nm",
+             "chromatin_radius_nm"))
 
     # At azimuth 0: SPB on the left, nucleolus on the right
     a, e = np.radians([style["view"]["azimuth"],
@@ -139,7 +139,7 @@ def draw(path, frame, style, rays, workers):
     add_chains(scene, xyz, *beads, bead, style)
     with tempfile.TemporaryDirectory() as folder:
         mesh = Path(folder, "nucleolus.obj")
-        make_nucleolus(center, axes, mesh)
+        make_nucleolus(ball_center[0], ball_radius, mesh)
         scene["nucleolus"] = {
             "type": "obj", "filename": str(mesh),
             "bsdf": see_through(colors["nucleolus"], opacity["nucleolus"])}
@@ -165,11 +165,6 @@ def render_picture(path, frame, style, output, workers):
 
 def render_movie(path, style, output, workers):
     """All the frames, in a .mp4."""
-    try:
-        import imageio_ffmpeg
-    except ImportError:
-        raise RuntimeError("imageio-ffmpeg not found: run "
-                           "`uv sync --extra render`") from None
     with h5py.File(path) as file:
         n_frames = len(file["positions"])
     output.parent.mkdir(parents=True, exist_ok=True)

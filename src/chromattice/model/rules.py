@@ -18,8 +18,8 @@ class Geometry:
     bead_nm: float
     radius: float
     spb: np.ndarray
-    nucleolus_center: np.ndarray
-    nucleolus_axes: np.ndarray
+    chromatin_center: np.ndarray  # ball that holds the chromatin: the rest
+    chromatin_radius: float       # of the nucleus is the nucleolus
 
 
 def bead_size_nm(config, n_beads):
@@ -31,29 +31,46 @@ def bead_size_nm(config, n_beads):
     return diameter * (config["nucleus"]["density"] / n_beads) ** (1 / 3)
 
 
-def make_geometry(config, lattice, bead_nm):
+def find_chromatin_ball(volume_fraction, wall_fraction):
+    """The nucleolus is a crescent: the nucleus minus a ball of chromatin.
+
+    The crescent covers `wall_fraction` of the wall, up to an edge: a circle.
+    The ball goes through this circle and bulges into the crescent, just
+    enough to leave it its volume. Return the position of its center on the
+    SPB-nucleolus axis, and its radius. Lengths are in nucleus radii.
+    """
+    edge = 1 - 2 * wall_fraction  # position of the circle on the axis
+    circle2 = 1 - edge ** 2       # its radius, squared
+    # Volumes / (pi / 6): nucleus beyond the circle = crescent + bulge, and
+    # a bulge of height h has a volume of h^3 + 3 circle2 h
+    beyond = 2 * (1 - edge) ** 2 * (2 + edge)
+    bulge = beyond - 8 * volume_fraction
+    if bulge <= 0:
+        raise ValueError("nucleolus: too large for a crescent on this share "
+                         "of the wall, raise wall_fraction")
+    roots = np.roots([1, 0, 3 * circle2, -bulge])
+    height = roots[np.argmin(abs(roots.imag))].real  # the only real one
+    radius = (circle2 + height ** 2) / (2 * height)
+    return edge + height - radius, radius
+
+
+def make_geometry(config, bead_nm):
     radius = config["nucleus"]["radius_nm"] / bead_nm
     cfg = config["nucleolus"]
-    center = np.array([cfg["position"] * radius, 0, 0])
-    shape = np.array(cfg["shape"])
-
-    # Inflate the ellipsoid until it holds the wanted share of the nucleus
-    xyz = lattice.xyz / BEAD
-    xyz = xyz[np.linalg.norm(xyz, axis=1) <= radius]
-    distance = np.linalg.norm((xyz - center) / shape, axis=1)
-    axes = shape * np.quantile(distance, cfg["volume_fraction"])
-
+    center, ball_radius = find_chromatin_ball(cfg["volume_fraction"],
+                                              cfg["wall_fraction"])
     # The SPB faces the nucleolus
     spb = np.array([-config["centromeres"]["spb_position"] * radius, 0, 0])
-    return Geometry(bead_nm, radius, spb, center, axes)
+    return Geometry(bead_nm, radius, spb, np.array([center * radius, 0, 0]),
+                    ball_radius * radius)
 
 
 def make_site_energy(config, lattice, geometry):
     xyz = lattice.xyz / BEAD
     r = np.linalg.norm(xyz, axis=1)
-    # 1 on the surface of the nucleolus, less inside, more outside
-    nucleolus = np.linalg.norm(
-        (xyz - geometry.nucleolus_center) / geometry.nucleolus_axes, axis=1
+    # How far from the nucleolus, negative inside
+    to_nucleolus = geometry.chromatin_radius - np.linalg.norm(
+        xyz - geometry.chromatin_center, axis=1
     )
 
     def keep_at(distance, target, cfg):
@@ -74,11 +91,11 @@ def make_site_energy(config, lattice, geometry):
     energy[TELOMERE] = keep_at(r, cfg["position"] * geometry.radius, cfg)
 
     pull = config["nucleolus"]["rdna_pull_kt"]
-    energy[RDNA] = pull * np.maximum(nucleolus - 1, 0)
+    energy[RDNA] = pull * np.maximum(to_nucleolus, 0) / geometry.radius
 
     # Forbidden sites
     for bead_type in (DNA, CENTROMERE, TELOMERE):
-        energy[bead_type, nucleolus < 1] = np.inf
+        energy[bead_type, to_nucleolus < 0] = np.inf
     energy[:, r > geometry.radius] = np.inf
     energy[:, lattice.xyz.sum(axis=1) % 2 == 1] = np.inf  # not a fcc site
     return energy

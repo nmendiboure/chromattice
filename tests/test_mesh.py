@@ -27,11 +27,11 @@ def test_blender_missing(tmp_path, monkeypatch):
         make_sphere(1000, tmp_path / "sphere.obj")
 
 
-def test_nucleolus_stays_in_the_nucleus():
-    center, axes = np.array([0.55, 0, 0]), np.array([0.82, 0.72, 0.64])
-    vertices, triangles = nucleolus_surface(center, axes)
-    r = np.linalg.norm(vertices, axis=1)
-    ellipsoid = np.linalg.norm((vertices - center) / axes, axis=1)
+def test_nucleolus_is_closed_by_the_wall_and_the_chromatin():
+    center, radius = -0.77, 1.26
+    vertices, triangles = nucleolus_surface(center, radius)
+    to_wall = 0.99 - np.linalg.norm(vertices, axis=1)
+    to_ball = np.linalg.norm(vertices - [center, 0, 0], axis=1) - radius
     # Every vertex is on one of the two surfaces, and outside none
-    np.testing.assert_allclose(np.maximum(r / 0.99, ellipsoid), 1)
+    np.testing.assert_allclose(np.minimum(to_wall, to_ball), 0, atol=1e-9)
     assert triangles.min() == 0 and triangles.max() == len(vertices) - 1

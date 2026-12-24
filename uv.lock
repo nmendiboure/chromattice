@@ -27,18 +27,14 @@ dependencies = [
     { name = "cooler" },
     { name = "gsd" },
     { name = "h5py" },
+    { name = "imageio-ffmpeg" },
     { name = "matplotlib" },
+    { name = "mitsuba" },
     { name = "numba" },
     { name = "numpy" },
     { name = "pandas" },
     { name = "pyyaml" },
     { name = "scipy" },
-]
-
-[package.optional-dependencies]
-render = [
-    { name = "imageio-ffmpeg" },
-    { name = "mitsuba" },
 ]
 
 [package.dev-dependencies]
@@ -51,16 +47,15 @@ requires-dist = [
     { name = "cooler", specifier = ">=0.12" },
     { name = "gsd", specifier = ">=5.0" },
     { name = "h5py", specifier = ">=3.16" },
-    { name = "imageio-ffmpeg", marker = "extra == 'render'", specifier = ">=0.8.2" },
+    { name = "imageio-ffmpeg", specifier = ">=0.8" },
     { name = "matplotlib", specifier = ">=3.10" },
-    { name = "mitsuba", marker = "extra == 'render'", specifier = ">=3.10.0" },
+    { name = "mitsuba", specifier = ">=3.10" },
     { name = "numba", specifier = ">=0.65" },
     { name = "numpy", specifier = ">=2.4" },
     { name = "pandas", specifier = ">=3.0" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "scipy", specifier = ">=1.16" },
 ]
-provides-extras = ["render"]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pytest", specifier = ">=9.0" }]

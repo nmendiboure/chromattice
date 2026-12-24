@@ -82,9 +82,6 @@ and `-m` need [Blender](https://www.blender.org) (`blender` in the PATH).
 
 ## Draw in 3D, for a paper or a talk
 
-Install it once: `uv sync --extra render` (keep `--extra render` in your next
-`uv sync`, or it is removed).
-
 | Command | Writes |
 |---|---|
 | `chromattice render -i data/g2m_2kb/nucleus_0001.h5 -c configs/render.yaml` | `data/g2m_2kb/plots/nucleus_0001_3d.png`, the last frame |
@@ -98,7 +95,8 @@ The look is in `configs/render.yaml`: DNA as a thread or as beads, colored by
 type or by chromosome, angles, size and color of each type, opacity of the
 nucleus and of the nucleolus, width in pixels. Copy it to keep several looks.
 
-The nucleolus is the ellipsoid of the model, cut by the nuclear envelope.
+The nucleolus is the one of the model ([model.md](model.md)). Nuclei simulated
+before it became a crescent cannot be drawn.
 
 ## Compare with a real Hi-C map
 

@@ -64,8 +64,9 @@ def create_h5(path, config, seed, genome, lattice, geometry, loops):
         "nm_per_unit": bead_nm / BEAD,
         "radius_nm": geometry.radius * bead_nm,
         "spb_nm": geometry.spb * bead_nm,
-        "nucleolus_center_nm": geometry.nucleolus_center * bead_nm,
-        "nucleolus_axes_nm": geometry.nucleolus_axes * bead_nm,
+        # Nucleolus = the nucleus minus this ball
+        "chromatin_center_nm": geometry.chromatin_center * bead_nm,
+        "chromatin_radius_nm": geometry.chromatin_radius * bead_nm,
     })
     return file
 

@@ -9,6 +9,7 @@ import pytest
 import yaml
 
 from chromattice.model.genome import CENTROMERE, RDNA, TELOMERE
+from chromattice.model.rules import find_chromatin_ball
 from chromattice.records.files import export_gsd
 from chromattice.run.simulate import plan_warmup, simulate
 
@@ -72,13 +73,30 @@ def test_nothing_leaves_the_nucleus(nucleus):
 
 
 def test_only_rdna_in_the_nucleolus(nucleus):
-    q = np.linalg.norm(
-        (nucleus["positions"] - nucleus["nucleolus_center_nm"])
-        / nucleus["nucleolus_axes_nm"], axis=2,
+    to_nucleolus = nucleus["chromatin_radius_nm"] - np.linalg.norm(
+        nucleus["positions"] - nucleus["chromatin_center_nm"], axis=2,
     )
     is_rdna = nucleus["bead_type"] == RDNA
-    assert (q[:, ~is_rdna] >= 1).all()
-    assert q[:, is_rdna].mean() < 1.1  # at the surface, or inside
+    assert (to_nucleolus[:, ~is_rdna] >= -1e-6).all()
+    assert to_nucleolus[:, is_rdna].mean() < 70  # at the surface, or inside
+
+
+@pytest.mark.parametrize("volume, wall", [(0.3, 0.5), (0.2, 0.4), (0.4, 0.6)])
+def test_nucleolus_has_the_wanted_volume(volume, wall):
+    center, radius = find_chromatin_ball(volume, wall)
+    grid = np.linspace(-1, 1, 121)
+    xyz = np.stack(np.meshgrid(grid, grid, grid), axis=-1).reshape(-1, 3)
+    xyz = xyz[np.linalg.norm(xyz, axis=1) <= 1]
+    in_nucleolus = np.linalg.norm(xyz - [center, 0, 0], axis=1) > radius
+    assert in_nucleolus.mean() == pytest.approx(volume, abs=0.005)
+    # The ball meets the wall where the crescent ends
+    edge = 1 - 2 * wall
+    assert (edge - center) ** 2 + 1 - edge ** 2 == pytest.approx(radius ** 2)
+
+
+def test_nucleolus_too_large_for_a_crescent():
+    with pytest.raises(ValueError, match="raise wall_fraction"):
+        find_chromatin_ball(0.3, 0.3)
 
 
 def test_centromeres_are_near_the_spb(nucleus, config):

@@ -24,10 +24,18 @@ site: the chain can stretch and shrink a little.
 | Nucleus | a sphere of radius 1 µm |
 | Beads | fill 6.85 % of the sphere (`density`), which makes them 45 nm wide |
 | SPB | on one side of the nucleus; holds the 16 centromeres at ~290 nm |
-| Nucleolus | on the other side, 30 % of the volume, closed to chromatin |
+| Nucleolus | a crescent against the wall on the other side, closed to chromatin, see below |
 | Telomeres | held near the wall |
 | rDNA | its ~150 repeats are not simulated: chromosome XII is cut in two there, and both cut ends are pulled into the nucleolus |
 | Cohesin loops | tie pairs of beads, see below |
+
+**The nucleolus** is the nucleus minus a large ball, where the chromatin
+lives. What is left is a crescent with sharp edges.
+
+| Setting | Meaning |
+|---|---|
+| `nucleolus.volume_fraction` | its share of the nucleus: 30 %. In real cells, [up to a third](https://pmc.ncbi.nlm.nih.gov/articles/PMC5558912) |
+| `nucleolus.wall_fraction` | share of the wall it covers: 50 %, chosen by eye, not measured. Larger: thinner crescent |
 
 ## The loops
 
@@ -53,7 +61,7 @@ In **kT**, the energy of thermal agitation: a cost of 1 kT is easily paid,
 | Centromere too close to the SPB or too far | ½ · k · d² | `centromeres.*` |
 | Telomere off the wall | ½ · k · d² | `telomeres.spring_kt`, `tolerance_nm` |
 | Stretching a cohesin loop | ½ · k · d², linear beyond 3 beads | `loops.spring_kt` |
-| rDNA outside the nucleolus | pull × how far out | `nucleolus.rdna_pull_kt` |
+| rDNA outside the nucleolus | pull × how far out, in nucleus radii | `nucleolus.rdna_pull_kt` |
 | **Gain**: two telomeres in contact | − attraction | `telomeres.attraction_kt` |
 
 Forbidden: leaving the nucleus, entering the nucleolus (except the rDNA),

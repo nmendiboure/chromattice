@@ -45,7 +45,7 @@ def make_world(config):
     genome = make_genome(config["bead_bp"])
     bead_nm = rules.bead_size_nm(config, len(genome.chromosome))
     lattice = Lattice(config["nucleus"]["radius_nm"] / bead_nm)
-    geometry = rules.make_geometry(config, lattice, bead_nm)
+    geometry = rules.make_geometry(config, bead_nm)
     site_energy = rules.make_site_energy(config, lattice, geometry)
     return genome, lattice, geometry, site_energy
 

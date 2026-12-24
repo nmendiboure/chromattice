@@ -25,7 +25,6 @@ source .venv/bin/activate
 ```
 
 `uv sync` installs everything in `.venv/`. Run it again after a `git pull`.
-For 3D pictures (`render`): `uv sync --extra render`.
 
 Check that it works (a few seconds):
 

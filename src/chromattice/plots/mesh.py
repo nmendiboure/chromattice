@@ -40,38 +40,37 @@ def make_sphere(radius_nm, path):
         raise RuntimeError(f"Blender failed:\n{result.stdout}{result.stderr}")
 
 
-def nucleolus_surface(center, axes, n=128):
-    """Nucleolus: the ellipsoid of the model, cut by the nuclear envelope.
+def nucleolus_surface(center, radius, n=128):
+    """Nucleolus: the nucleus minus the ball of chromatin, a crescent.
 
-    Seen from a point inside both, the surface is, in each direction, the
-    closest of the two. Return the vertices and the triangles.
+    `center`: of the ball, on the SPB-nucleolus axis (x). The outline is two
+    arcs that meet at the edge of the crescent, turned around this axis.
+    Return the vertices and the triangles.
     """
-    inside = 0.8 * center
-    polar, around = np.meshgrid(np.linspace(0, np.pi, n),
-                                np.linspace(0, 2 * np.pi, 2 * n),
-                                indexing="ij")
-    direction = np.stack([np.cos(polar), np.sin(polar) * np.cos(around),
-                          np.sin(polar) * np.sin(around)], -1).reshape(-1, 3)
+    wall = 0.99  # just under the surface of the nucleus
+    edge = (wall ** 2 - radius ** 2 + center ** 2) / (2 * center)
+    outer = np.linspace(0, np.arccos(edge / wall), n)
+    inner = np.linspace(np.arccos((edge - center) / radius), 0, n)
+    x = np.concatenate([wall * np.cos(outer),
+                        center + radius * np.cos(inner)])
+    from_axis = np.concatenate([wall * np.sin(outer), radius * np.sin(inner)])
+    around = np.linspace(0, 2 * np.pi, 2 * n)[:, None]
+    vertices = np.stack([np.broadcast_to(x, (2 * n, 2 * n)),
+                         from_axis * np.cos(around),
+                         from_axis * np.sin(around)], axis=-1).reshape(-1, 3)
 
-    def distance(middle, axes):
-        """From `inside` to this ellipsoid: a t^2 + 2 b t + c = 0."""
-        d, o = direction / axes, (inside - middle) / axes
-        a, b, c = (d * d).sum(axis=1), d @ o, o @ o - 1
-        return (-b + np.sqrt(b * b - a * c)) / a
-
-    # 0.99: just under the envelope
-    reach = np.minimum(distance(center, axes), distance(np.zeros(3), 0.99))
-    i, j = np.meshgrid(np.arange(n - 1), np.arange(2 * n - 1), indexing="ij")
+    i, j = np.meshgrid(np.arange(2 * n - 1), np.arange(2 * n - 1),
+                       indexing="ij")
     k = (i * 2 * n + j).ravel()  # each small square = 2 triangles
     below = k + 2 * n
     triangles = np.concatenate([np.stack([k, below, k + 1], axis=1),
                                 np.stack([k + 1, below, below + 1], axis=1)])
-    return inside + reach[:, None] * direction, triangles
+    return vertices, triangles
 
 
-def make_nucleolus(center, axes, path):
+def make_nucleolus(center, radius, path):
     """Write the nucleolus. Lengths are in nucleus radii."""
-    vertices, triangles = nucleolus_surface(center, axes)
+    vertices, triangles = nucleolus_surface(center, radius)
     path.write_text(
         "".join(f"v {x:.5f} {y:.5f} {z:.5f}\n" for x, y, z in vertices)
         + "".join(f"f {i} {j} {k}\n" for i, j, k in triangles + 1))
