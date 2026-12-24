@@ -1,5 +1,5 @@
 <component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="chromattice batch (44 nuclei)" type="PythonConfigurationType" factoryName="Python">
+  <configuration default="false" name="chromattice batch" type="PythonConfigurationType" factoryName="Python">
     <option name="ENV_FILES" value="" />
     <option name="INTERPRETER_OPTIONS" value="" />
     <option name="PARENT_ENVS" value="true" />
@@ -7,16 +7,17 @@
       <env name="PYTHONUNBUFFERED" value="1" />
     </envs>
     <option name="SDK_HOME" value="" />
+    <option name="SDK_NAME" value="~/Documents/projects-src/chromattice/.venv" />
     <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
-    <option name="IS_MODULE_SDK" value="true" />
+    <option name="IS_MODULE_SDK" value="false" />
     <option name="ADD_CONTENT_ROOTS" value="false" />
     <option name="ADD_SOURCE_ROOTS" value="false" />
-    <option name="DEBUG_JUST_MY_CODE" value="true" />
     <module name="" />
     <EXTENSION ID="PythonCoverageRunConfigurationExtension" runner="coverage.py" />
-    <option name="RUN_TOOL" value="" />
+    <option name="RUN_TOOL" value="true" />
+    <option name="RUN_AS_SCRIPT" value="false" />
     <option name="SCRIPT_NAME" value="chromattice" />
-    <option name="PARAMETERS" value="batch -c configs/g2m_2kb.yaml -n 44 -w 11" />
+    <option name="PARAMETERS" value="batch -c configs/g2m_2kb.yaml -n 100 -w 12 -o data/g2m_2kb_crescent" />
     <option name="SHOW_COMMAND_LINE" value="false" />
     <option name="EMULATE_TERMINAL" value="false" />
     <option name="MODULE_MODE" value="true" />

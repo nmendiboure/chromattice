@@ -14,10 +14,10 @@
     <option name="ADD_SOURCE_ROOTS" value="false" />
     <module name="" />
     <EXTENSION ID="PythonCoverageRunConfigurationExtension" runner="coverage.py" />
-    <option name="RUN_TOOL" value="" />
+    <option name="RUN_TOOL" value="true" />
     <option name="RUN_AS_SCRIPT" value="false" />
     <option name="SCRIPT_NAME" value="chromattice" />
-    <option name="PARAMETERS" value="compare -i data/g2m_2kb -e resources/hicmap/AD265_AD266_S288c_1kb.mcool" />
+    <option name="PARAMETERS" value="compare -i data/g2m_2kb_crescent -e resources/hicmap/AD265_AD266_S288c_1kb.mcool" />
     <option name="SHOW_COMMAND_LINE" value="false" />
     <option name="EMULATE_TERMINAL" value="false" />
     <option name="MODULE_MODE" value="true" />

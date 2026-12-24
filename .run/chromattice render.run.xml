@@ -1,5 +1,5 @@
 <component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="chromattice batch (100 nuclei)" type="PythonConfigurationType" factoryName="Python">
+  <configuration default="false" name="chromattice render" type="PythonConfigurationType" factoryName="Python">
     <option name="ENV_FILES" value="" />
     <option name="INTERPRETER_OPTIONS" value="" />
     <option name="PARENT_ENVS" value="true" />
@@ -17,7 +17,7 @@
     <option name="RUN_TOOL" value="true" />
     <option name="RUN_AS_SCRIPT" value="false" />
     <option name="SCRIPT_NAME" value="chromattice" />
-    <option name="PARAMETERS" value="batch -c configs/g2m_2kb.yaml -n 312 -w 12" />
+    <option name="PARAMETERS" value="render -i data/g2m_2kb_crescent/nucleus_0001.h5 -c configs/render.yaml -f 0" />
     <option name="SHOW_COMMAND_LINE" value="false" />
     <option name="EMULATE_TERMINAL" value="false" />
     <option name="MODULE_MODE" value="true" />

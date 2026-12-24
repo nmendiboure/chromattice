@@ -6,27 +6,17 @@
             "type": "debugpy",
             "request": "launch",
             "module": "chromattice",
-            "args": ["run", "-c", "configs/g2m_2kb.yaml", "-s", "1"],
+            "args": ["run", "-c", "configs/g2m_2kb.yaml", "-s", "1", "-o", "data/g2m_2kb_crescent/nucleus_0001.h5"],
             "cwd": "${workspaceFolder}",
             "env": { "PYTHONUNBUFFERED": "1" },
             "console": "integratedTerminal"
         },
         {
-            "name": "chromattice batch (44 nuclei)",
+            "name": "chromattice batch",
             "type": "debugpy",
             "request": "launch",
             "module": "chromattice",
-            "args": ["batch", "-c", "configs/g2m_2kb.yaml", "-n", "44", "-w", "11"],
-            "cwd": "${workspaceFolder}",
-            "env": { "PYTHONUNBUFFERED": "1" },
-            "console": "integratedTerminal"
-        },
-        {
-            "name": "chromattice batch (100 nuclei)",
-            "type": "debugpy",
-            "request": "launch",
-            "module": "chromattice",
-            "args": ["batch", "-c", "configs/g2m_2kb.yaml", "-n", "100", "-w", "20"],
+            "args": ["batch", "-c", "configs/g2m_2kb.yaml", "-n", "100", "-w", "12", "-o", "data/g2m_2kb_crescent"],
             "cwd": "${workspaceFolder}",
             "env": { "PYTHONUNBUFFERED": "1" },
             "console": "integratedTerminal"
@@ -36,7 +26,7 @@
             "type": "debugpy",
             "request": "launch",
             "module": "chromattice",
-            "args": ["export", "-i", "data/g2m_2kb/nucleus_0001.h5"],
+            "args": ["export", "-i", "data/g2m_2kb_crescent/nucleus_0001.h5"],
             "cwd": "${workspaceFolder}",
             "env": { "PYTHONUNBUFFERED": "1" },
             "console": "integratedTerminal"
@@ -46,7 +36,17 @@
             "type": "debugpy",
             "request": "launch",
             "module": "chromattice",
-            "args": ["mesh", "-c", "configs/g2m_2kb.yaml"],
+            "args": ["mesh", "-c", "configs/g2m_2kb.yaml", "-o", "data/g2m_2kb_crescent/sphere.obj"],
+            "cwd": "${workspaceFolder}",
+            "env": { "PYTHONUNBUFFERED": "1" },
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "chromattice render",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "chromattice",
+            "args": ["render", "-i", "data/g2m_2kb_crescent/nucleus_0001.h5", "-c", "configs/render.yaml", "-f", "0"],
             "cwd": "${workspaceFolder}",
             "env": { "PYTHONUNBUFFERED": "1" },
             "console": "integratedTerminal"
@@ -56,7 +56,7 @@
             "type": "debugpy",
             "request": "launch",
             "module": "chromattice",
-            "args": ["hic", "-i", "data/g2m_2kb"],
+            "args": ["hic", "-i", "data/g2m_2kb_crescent"],
             "cwd": "${workspaceFolder}",
             "env": { "PYTHONUNBUFFERED": "1" },
             "console": "integratedTerminal"
@@ -66,7 +66,7 @@
             "type": "debugpy",
             "request": "launch",
             "module": "chromattice",
-            "args": ["compare", "-i", "data/g2m_2kb", "-e", "resources/hicmap/AD265_AD266_S288c_1kb.mcool"],
+            "args": ["compare", "-i", "data/g2m_2kb_crescent", "-e", "resources/hicmap/AD265_AD266_S288c_1kb.mcool"],
             "cwd": "${workspaceFolder}",
             "env": { "PYTHONUNBUFFERED": "1" },
             "console": "integratedTerminal"
@@ -76,7 +76,7 @@
             "type": "debugpy",
             "request": "launch",
             "module": "chromattice",
-            "args": ["msd", "-i", "data/g2m_2kb"],
+            "args": ["msd", "-i", "data/g2m_2kb_crescent"],
             "cwd": "${workspaceFolder}",
             "env": { "PYTHONUNBUFFERED": "1" },
             "console": "integratedTerminal"
