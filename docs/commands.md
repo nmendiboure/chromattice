@@ -102,7 +102,7 @@ before it became a crescent cannot be drawn.
 
 | Command | Writes |
 |---|---|
-| `chromattice hic -i data/g2m_2kb` | `data/g2m_2kb/hic.mcool`, and `hic_nuclei.h5`: the contacts of each nucleus (~0.13 MB each) |
+| `chromattice hic -i data/g2m_2kb` | `data/g2m_2kb/hic.mcool`, and `hic_nuclei.h5`: the contacts of each nucleus |
 | `chromattice compare -i data/g2m_2kb -e real_map.mcool` | `data/g2m_2kb/compare/` |
 
 | Option | For | Meaning |
@@ -153,11 +153,11 @@ your own paths in `bash/in2p3/submit_scan.sh`, then from that folder:
 
 | Step | Command |
 |---|---|
-| 1. Start the scan on 10 nodes (~2.5 h) | `./submit_scan.sh scan2 10` |
-| 2. Something failed? Same command: only the missing nuclei run | `./submit_scan.sh scan2 10` |
-| 3. Copy the scores to the PC | `rsync -av <user>@cca.in2p3.fr:<scans folder>/scan2/score <local folder>/` |
+| 1. Start the scan, cut in N shards (one node each) | `./submit_scan.sh <name> <N>` |
+| 2. Something failed? Same command: only the missing nuclei run | `./submit_scan.sh <name> <N>` |
+| 3. Copy the scores to the PC | `rsync -av <user>@cca.in2p3.fr:<scans folder>/<name>/score <local folder>/` |
 
 `pack` and `score` run by themselves at the end of the scan. The nuclei stay
-on the cluster (~7 GB for a whole scan). To look at one point, copy its
+on the cluster. To look at one point, copy its
 `point_0012.tar` and open it with `tar xf point_0012.tar`: `hic` and
 `compare` then work on the folder `point_0012`.

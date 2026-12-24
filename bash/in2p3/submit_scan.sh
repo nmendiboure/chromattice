@@ -16,14 +16,14 @@
 # the missing ones, to the same folder.
 #
 # Examples:
-#   ./submit_scan.sh scan2 100 0     # pilot: 1/100 of the scan on one node
-#                                    # (~20 min), gives the time per nucleus.
+#   ./submit_scan.sh my_scan 100 0   # pilot: 1/100 of the scan on one node,
+#                                    # gives the time per nucleus.
 #                                    # Too few nuclei to score: the last job
 #                                    # says so, and that is normal
-#   ./submit_scan.sh scan2 10        # then the whole scan on 10 nodes
-#                                    # (~2.5 h): the pilot nuclei are kept
+#   ./submit_scan.sh my_scan 10      # then the whole scan, on 10 nodes:
+#                                    # the pilot nuclei are kept
 #
-# Then copy the scores back: rsync -av .../scan2/score . (a few files)
+# Then copy the scores back: rsync -av .../my_scan/score . (a few files)
 # See docs/commands.md and docs/scoring.md.
 
 set -euo pipefail
