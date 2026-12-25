@@ -156,13 +156,12 @@ def run_scan(settings_path, folder, shard, n_shards, workers):
     """
     settings = read_settings(settings_path)
     points = prepare_folder(settings, folder)
-    # Nucleus by nucleus: if a run stops, all the points still have the
-    # same nuclei, and can be compared. Shard 0 does the first nuclei of
-    # all the points, shard 1 the next ones...
+    # Nucleus by nucleus: if a run stops, all the points still have nearly
+    # the same nuclei, and can be compared. The shards take the tasks in
+    # turn, like cards: when nuclei are added later, all get some of them.
     tasks = [(point, seed) for seed in range(1, settings["nuclei"] + 1)
              for point in points.index]
-    tasks = tasks[len(tasks) * shard // n_shards:
-                  len(tasks) * (shard + 1) // n_shards]
+    tasks = tasks[shard::n_shards]
     done = set()
     for point in points.index:
         with open_tar(folder, point) as tar:

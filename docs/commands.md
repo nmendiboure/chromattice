@@ -151,8 +151,8 @@ How it works: [msd.md](msd.md).
 ### On the cluster (CC-IN2P3)
 
 A scan is too big for a PC, so it is cut in shards: **a shard is one part of
-the scan, run by one node of the cluster**. All the shards write in the same
-folder.
+the scan, run by one node of the cluster**. The nuclei are dealt to the shards
+in turn, like cards. All the shards write in the same folder.
 
 **Prepare**, once, on the login node (the jobs have no internet):
 
@@ -208,7 +208,7 @@ CHROMATTICE_SRC=<code> OUTDIR=$PWD sbatch <code>/bash/in2p3/run_pack.sh
 |---|---|
 | A shard failed or ran out of time | read its log, then submit the same command again: only the missing nuclei run |
 | Shards run out of time again and again | the same with a larger N |
-| More points or nuclei wanted | raise `points` or `nuclei` in `scan.yaml`, submit again with the same name |
+| More points or nuclei wanted | raise `points` or `nuclei` in `scan.yaml`, submit again with the same name. The new nuclei are shared between all the shards: N depends only on how many are added |
 | "was made with another ...: use another folder" | another setting has changed: take a new name |
 | Stop everything | `scancel <job>`, for the shards and for the last job; the numbers are shown at submission and by `squeue` |
 

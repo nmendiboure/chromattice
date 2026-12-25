@@ -97,14 +97,24 @@ def test_shards_share_the_work(settings_path, tmp_path):
     folder = tmp_path / "out"
     assert run_scan(settings_path, folder, 0, 2, workers=2) == []
     done = sorted(folder.glob("point_*/*.h5"))
-    assert len(done) == 7  # 15 tasks: 7 + 8
-    # Shard 0 does the first nuclei of all the points
-    assert {path.name for path in done} == {
-        "nucleus_0001.h5", "nucleus_0002.h5"}
+    assert len(done) == 8  # 15 tasks: 8 + 7
     date = done[0].stat().st_mtime_ns
     assert run_scan(settings_path, folder, 1, 2, workers=2) == []
     assert len(list(folder.glob("point_*/*.h5"))) == 15
     assert done[0].stat().st_mtime_ns == date  # kept, not redone
+
+
+def test_added_nuclei_are_shared_too(settings_path, tmp_path):
+    folder = tmp_path / "out"
+    settings = yaml.safe_load(settings_path.read_text())
+    for nuclei, shard, n_shards, expected in (
+            (2, 0, 1, 10),   # 5 points x 2 nuclei
+            (4, 0, 2, 15),   # 10 more: half for each shard
+            (4, 1, 2, 20)):
+        settings["nuclei"] = nuclei
+        settings_path.write_text(yaml.safe_dump(settings))
+        assert run_scan(settings_path, folder, shard, n_shards, 2) == []
+        assert len(list(folder.glob("point_*/*.h5"))) == expected
 
 
 def test_packed_nuclei_are_kept(settings_path, tmp_path):
@@ -114,10 +124,10 @@ def test_packed_nuclei_are_kept(settings_path, tmp_path):
     assert not list(folder.glob("point_*/"))  # folders emptied
     with tarfile.open(folder / "point_0000.tar") as tar:
         assert tar.getnames() == ["point_0000/nucleus_0001.h5",
-                                  "point_0000/nucleus_0002.h5"]
+                                  "point_0000/nucleus_0003.h5"]
     # The nuclei in the tars are not done again
     run_scan(settings_path, folder, 0, 1, workers=2)
-    assert len(list(folder.glob("point_*/*.h5"))) == 15 - 7
+    assert len(list(folder.glob("point_*/*.h5"))) == 15 - 8
     pack_scan(folder)
     with tarfile.open(folder / "point_0000.tar") as tar:
         assert len(tar.getnames()) == 3

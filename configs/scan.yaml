@@ -5,7 +5,7 @@
 base: g2m_2kb.yaml        # config giving all the other settings
 seed: 4                   # fixes the points drawn
 points: 512               # number of points drawn, best a power of 2
-nuclei: 60                # nuclei per point
+nuclei: 128                # nuclei per point
 
 parameters:               # setting: [lowest, highest, linear or log]
   nucleus.density: [0.05, 0.09, linear]
