@@ -5,7 +5,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from chromattice import figures
+from chromattice.plots import style as figures
 
 BLUE, ORANGE, RED = figures.EXP, figures.SIM, "#ec4647"
 INK, GREY, LIGHT = figures.INK, figures.GREY, "#cfcfcf"

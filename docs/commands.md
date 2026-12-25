@@ -107,8 +107,10 @@ before it became a crescent cannot be drawn.
 
 | Option | For | Meaning |
 |---|---|---|
-| `-d`, `--contact-nm` | `hic` | two beads closer than this are in contact (default: 60 nm) |
+| `-d`, `--contact-beads` | `hic` | two beads closer than this are in contact, in bead widths (default: 1.55), see [scoring.md](scoring.md#what-is-a-contact) |
 | `-r`, `--resolution` | `compare` | bin size (default: 10 000 bp) |
+
+A map made with another `-d` cannot be compared with this one: run `hic` again.
 
 More nuclei in the folder? Run `hic` again: only the new ones are counted.
 
@@ -143,6 +145,7 @@ How it works: [msd.md](msd.md).
 |---|---|---|
 | `--shards`, `--shard` | `scan` | cut the scan in N parts, do part K (from 0) |
 | `-d`, `-r` | `score` | as for `hic` and `compare` |
+| `-o` | `score` | folder of the results (default: `score/` in the scan), to keep several |
 | `--viewpoint V:116167` | `score` | also compare what this place sees (here the DNA break of SHERPA) |
 
 ### On the cluster (CC-IN2P3)
@@ -165,7 +168,7 @@ folder.
 | 1. Pilot: only the first of N shards. Take a large N, to make it short | `./submit_scan.sh <name> <N> pilot` |
 | 2. Follow the jobs | `squeue -u $USER` |
 | 3. Once all its jobs have ended, start the whole scan. The nuclei of the pilot are kept, and N can change | `./submit_scan.sh <name> <N>` |
-| 4. Copy the scores to the PC | `rsync -av <user>@cca.in2p3.fr:<scans folder>/<name>/score <local folder>/` |
+| 4. Copy the scores to the PC | `rsync -av "<user>@cca.in2p3.fr:<scans folder>/<name>/score_*" <local folder>/` |
 
 **Choose N** with the pilot. Its log gives the number of nuclei of the shard
 and the minutes for each. Then, for the whole scan:
@@ -177,7 +180,7 @@ Take N so that this stays well below the time limit. The time limit
 `run_scan_shard.sh`.
 
 **The jobs.** Each submission starts one job per shard, then a last one,
-`run_pack.sh`, which runs `pack` and `score`. After a pilot, `score` may fail
+`run_pack.sh`, which runs `pack`, then `score` with several `-d`. After a pilot, `score` may fail
 with "No point has 2 nuclei yet": this is normal.
 
 > Wait for this last job to end before submitting the same scan again: two
@@ -191,7 +194,13 @@ with "No point has 2 nuclei yet": this is normal.
 | `pack_<job>.log` | progress of `pack` and `score` |
 | `scan.yaml`, `points.csv` | the settings, the values of each point |
 | `point_0012.tar` | the nuclei of a point |
-| `score/` | the results: see [scoring.md](scoring.md) |
+| `score_1.55/`... | the results, one folder per `-d`: see [scoring.md](scoring.md) |
+
+**Score again** a finished scan, without the shards: from its folder,
+
+```bash
+CHROMATTICE_SRC=<code> OUTDIR=$PWD sbatch <code>/bash/in2p3/run_pack.sh
+```
 
 **If something goes wrong:**
 

@@ -1,5 +1,6 @@
 """Check the search for the best settings."""
 
+import argparse
 import tarfile
 from pathlib import Path
 
@@ -11,7 +12,7 @@ import yaml
 from chromattice.analysis.bootstrap import add_up
 from chromattice.analysis.hic import make_hic
 from chromattice.analysis.score import measure, read_point, score_scan
-from chromattice.cli import read_viewpoint
+from chromattice.cli import read_contact, read_viewpoint
 from chromattice.run.scan import (
     base_values, make_points, pack_scan, point_config, prepare_folder,
     read_settings, run_scan,
@@ -19,7 +20,7 @@ from chromattice.run.scan import (
 from chromattice.run.simulate import simulate_many
 
 CONFIG = Path(__file__).parents[1] / "configs" / "test.yaml"
-CONTACT_NM = 100
+CONTACT_BEADS = 2.1
 
 
 @pytest.fixture
@@ -75,6 +76,12 @@ def test_viewpoint_is_read_from_text():
     assert read_viewpoint("V:116167") == (4, 116_167)
     with pytest.raises(ValueError):
         read_viewpoint("chr5:116167")
+
+
+def test_contact_distance_is_in_beads():
+    assert read_contact("1.55") == 1.55
+    with pytest.raises(argparse.ArgumentTypeError, match="not in nm"):
+        read_contact("60")
 
 
 def test_point_config_changes_only_its_settings():
@@ -135,10 +142,10 @@ def test_a_point_matches_its_own_map(settings_path, tmp_path):
     values = make_points(settings).loc[2]
     nuclei = tmp_path / "nuclei"
     simulate_many(point_config(base, values), 3, nuclei, workers=2)
-    make_hic(nuclei, nuclei / "hic.mcool", CONTACT_NM, workers=2)
+    make_hic(nuclei, nuclei / "hic.mcool", CONTACT_BEADS, workers=2)
 
     pack_scan(folder)  # read from the tar from now on
-    contacts = read_point(folder, 2, CONTACT_NM, 10_000)
+    contacts = read_point(folder, 2, CONTACT_BEADS, 10_000)
     assert contacts.shape[0] == 3
     ratios = measure(add_up(contacts), str(nuclei / "hic.mcool"), 10_000,
                      viewpoint=(4, 116_167))
@@ -150,15 +157,16 @@ def test_a_point_matches_its_own_map(settings_path, tmp_path):
     values = np.array(list(ratios.values()))
     np.testing.assert_allclose(values[np.isfinite(values)], 1)
 
-    table = score_scan(folder, nuclei / "hic.mcool", workers=2,
-                       contact_nm=CONTACT_NM, resolution=10_000,
+    output = tmp_path / "score_2.1"
+    table = score_scan(folder, output, nuclei / "hic.mcool", workers=2,
+                       contact_beads=CONTACT_BEADS, resolution=10_000,
                        viewpoint=(4, 116_167))
     assert len(table) == 5
     for name in ("scores.csv", "noise.csv", "summary.txt",
                  "best_scanned.yaml", "ratios.pdf", "settings.pdf"):
-        assert (folder / "score" / name).exists()
+        assert (output / name).exists()
     assert (table["+/-"] > 0).any()  # a draw without contacts gives no noise
     # The rDNA ratio is in the table, but does not count in the gaps
     assert "across the rDNA" in table
-    noise = pd.read_csv(folder / "score" / "noise.csv", index_col="ratio")
+    noise = pd.read_csv(output / "noise.csv", index_col="ratio")
     assert "across the rDNA" not in noise.index

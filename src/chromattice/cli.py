@@ -58,10 +58,20 @@ def add_experiment(cmd):
                      help="real Hi-C map, .mcool")
 
 
-def add_contact_nm(cmd):
-    cmd.add_argument("-d", "--contact-nm", type=float, default=60,
-                     help="two beads closer than this are in contact "
-                     "(default: %(default)s nm)")
+def read_contact(text):
+    """Contact distance, in beads. Refuse 60, an old value in nm."""
+    value = float(text)
+    if not 1 <= value <= 3:
+        raise argparse.ArgumentTypeError(
+            f"{text}: in bead widths, from 1 to 3 (not in nm)")
+    return value
+
+
+def add_contact(cmd):
+    cmd.add_argument("-d", "--contact-beads", type=read_contact,
+                     default=1.55, metavar="BEADS",
+                     help="two beads closer than this are in contact, in "
+                     "bead widths (default: %(default)s)")
 
 
 def add_resolution(cmd):
@@ -241,14 +251,14 @@ def hic(args):
     from chromattice.analysis.hic import make_hic
 
     output = args.input / "hic.mcool"
-    make_hic(args.input, output, args.contact_nm, args.workers)
+    make_hic(args.input, output, args.contact_beads, args.workers)
     print(f"Saved in {output}")
 
 
 def add_hic(commands):
     cmd = commands.add_parser("hic", help="make the Hi-C map of the nuclei")
     add_input(cmd, "folder of the nuclei")
-    add_contact_nm(cmd)
+    add_contact(cmd)
     add_workers(cmd, "nuclei")
     cmd.set_defaults(function=hic)
 
@@ -344,18 +354,21 @@ def score(args):
     from chromattice.analysis.score import score_scan
 
     viewpoint = args.viewpoint and read_viewpoint(args.viewpoint)
-    score_scan(args.input, args.experiment, args.workers, args.contact_nm,
-               args.resolution, viewpoint, args.plot_format)
-    print(f"Saved in {args.input / 'score'}")
+    output = args.output or args.input / "score"
+    score_scan(args.input, output, args.experiment, args.workers,
+               args.contact_beads, args.resolution, viewpoint,
+               args.plot_format)
+    print(f"Saved in {output}")
 
 
 def add_score(commands):
     cmd = commands.add_parser(
         "score", help="compare each point of a scan with a real map and "
-        "find the best settings, in <scan>/score/ (see docs/scoring.md)")
+        "find the best settings (see docs/scoring.md)")
     add_input(cmd, "folder made by `scan`")
+    add_output(cmd, "<scan>/score/")
     add_experiment(cmd)
-    add_contact_nm(cmd)
+    add_contact(cmd)
     add_resolution(cmd)
     cmd.add_argument("--viewpoint", help="also compare how the genome looks "
                      "from this place, e.g. V:116167 (the DNA break of "

@@ -1,8 +1,8 @@
 """Score a scan: compare each point with a real Hi-C map.
 
 Each point is compared as `chromattice compare` does (compare.py).
-Everything goes to <scan>/score/; docs/scoring.md says what each number
-means.
+Everything goes to <scan>/score/ by default; docs/scoring.md says what each
+number means.
 """
 
 import tarfile
@@ -17,7 +17,7 @@ import yaml
 
 from chromattice.analysis import compare
 from chromattice.analysis.bootstrap import add_up, bin_starts, stack_nuclei
-from chromattice.analysis.hic import find_contacts
+from chromattice.analysis.hic import count_layers, find_contacts
 from chromattice.plots.style import (
     GREY, GRID, INK, LIGHT_GREY, NEXT_BEST, SIM, WIDTH, save, set_style,
 )
@@ -44,7 +44,7 @@ def bin_table(resolution):
     })
 
 
-def read_point(folder, point, contact_nm, resolution):
+def read_point(folder, point, contact_beads, resolution):
     """Contacts of one point between bins, one row per nucleus (see
     bootstrap.stack_nuclei). None below 2 nuclei: nothing to compare."""
     contacts = []
@@ -57,9 +57,9 @@ def read_point(folder, point, contact_nm, resolution):
             if isinstance(file, tarfile.TarInfo):
                 file = tar.extractfile(file)
             with h5py.File(file) as h5:
-                positions = h5["positions"][:] * h5.attrs["nm_per_unit"]
+                contacts.append(find_contacts(h5["positions"][:],
+                                              contact_beads))
                 chromosome, start_bp = h5["chromosome"][:], h5["start_bp"][:]
-            contacts.append(find_contacts(positions, contact_nm))
     return stack_nuclei(contacts, chromosome, start_bp, resolution)
 
 
@@ -90,11 +90,11 @@ def measure(sim, experiment, resolution, viewpoint=None):
     return result
 
 
-def score_point(folder, point, experiment, contact_nm, resolution,
+def score_point(folder, point, experiment, contact_beads, resolution,
                 viewpoint):
     """Ratios of one point, and log(odd half / even half) of each scored
     ratio."""
-    contacts = read_point(folder, point, contact_nm, resolution)
+    contacts = read_point(folder, point, contact_beads, resolution)
     if contacts is None:
         return {}, {}
     ratios = measure(add_up(contacts), experiment, resolution, viewpoint)
@@ -107,9 +107,9 @@ def score_point(folder, point, experiment, contact_nm, resolution,
     return {"nuclei": contacts.shape[0]} | ratios, halves
 
 
-def resample_point(folder, point, experiment, contact_nm, resolution):
+def resample_point(folder, point, experiment, contact_beads, resolution):
     """Ratios of one point with other nuclei, one row per draw."""
-    contacts = read_point(folder, point, contact_nm, resolution)
+    contacts = read_point(folder, point, contact_beads, resolution)
     return compare.resample(contacts, bin_table(resolution),
                             *read_experiment(experiment, resolution),
                             resolution)
@@ -137,7 +137,7 @@ def add_gaps(table, noise):
     return weight
 
 
-# Figures, in <scan>/score/
+# Figures
 
 def plot_noise(noise, folder):
     figure, ax = plt.subplots(figsize=(4.5, 3), layout="constrained")
@@ -260,23 +260,23 @@ def write_config(path, base, values, origin):
 
 # The whole scan
 
-def score_scan(folder, experiment, workers, contact_nm, resolution,
-               viewpoint=None, plot_format="pdf"):
+def score_scan(folder, output, experiment, workers, contact_beads,
+               resolution, viewpoint=None, plot_format="pdf"):
     """Score every point of a scan, save tables, configs and figures."""
     settings = yaml.safe_load((folder / "scan.yaml").read_text())
     parameters = settings["parameters"]
     points = pd.read_csv(folder / "points.csv", index_col="point")
-    output = folder / "score"
-    output.mkdir(exist_ok=True)
+    output.mkdir(parents=True, exist_ok=True)
     lines = [f"Scan {folder.name}: {len(points)} points, "
-             f"contacts closer than {contact_nm} nm, bins of "
+             f"contacts closer than {contact_beads} beads (layers of "
+             f"neighbours: {count_layers(contact_beads)}), bins of "
              f"{resolution} bp, compared with {experiment.name}",
              f"Scored: {now()}, {code_version()}"]
     print("\n".join(lines), flush=True)
 
     with make_pool(workers) as pool:
         results = list(pool.map(score_point, repeat(folder), points.index,
-                                repeat(str(experiment)), repeat(contact_nm),
+                                repeat(str(experiment)), repeat(contact_beads),
                                 repeat(resolution), repeat(viewpoint)))
     table = points.join(pd.DataFrame([r for r, _ in results],
                                      index=points.index))
@@ -295,7 +295,7 @@ def score_scan(folder, experiment, workers, contact_nm, resolution,
     with make_pool(workers) as pool:
         for point, draws in zip(top, pool.map(
                 resample_point, repeat(folder), top, repeat(str(experiment)),
-                repeat(contact_nm), repeat(resolution))):
+                repeat(contact_beads), repeat(resolution))):
             add_gaps(draws, noise)
             table.loc[point, "+/-"] = draws.gap_weighted.std()
     # Two gaps closer than 2 standard deviations of their difference

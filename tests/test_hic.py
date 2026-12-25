@@ -14,11 +14,14 @@ from chromattice.analysis.compare import (
     balance, compare, find_arms, find_ratios, make_maps, read_contacts,
     read_counts,
 )
-from chromattice.analysis.hic import make_hic
+from chromattice.analysis.hic import (
+    count_contacts, count_layers, find_contacts, make_hic,
+)
+from chromattice.model.lattice import BEAD, Lattice
 from chromattice.run.simulate import simulate_many
 
 CONFIG = Path(__file__).parents[1] / "configs" / "test.yaml"
-CONTACT_NM = 100
+CONTACT_BEADS = 2.1
 
 
 @pytest.fixture(scope="module")
@@ -31,7 +34,7 @@ def folder(tmp_path_factory):
         "rigid_steps": 1000, "pivots_per_step": 0}
     config["production"] = {"frames": 5, "steps_per_frame": 500}
     simulate_many(config, 2, folder, workers=2)
-    make_hic(folder, folder / "hic.mcool", CONTACT_NM, workers=2)
+    make_hic(folder, folder / "hic.mcool", CONTACT_BEADS, workers=2)
     return folder
 
 
@@ -40,14 +43,39 @@ def test_contacts_are_the_close_beads(folder):
     expected = 0
     for path in sorted(folder.glob("nucleus_*.h5")):
         with h5py.File(path) as file:
-            positions = file["positions"][:] * file.attrs["nm_per_unit"]
+            positions = file["positions"][:] / BEAD
         for xyz in positions:
             d = np.linalg.norm(xyz[:, None] - xyz, axis=2)
-            expected += (d <= CONTACT_NM).astype(int)
+            expected += (d <= CONTACT_BEADS).astype(int)
     np.fill_diagonal(expected, 0)
 
     map_ = cooler.Cooler(f"{folder}/hic.mcool::resolutions/10000")
     assert (map_.matrix(balance=False)[:] == expected).all()
+
+
+@pytest.mark.parametrize("contact_beads, layers, sites", [
+    (1, 1, 12), (1.2, 1, 12), (1.55, 2, 18), (1.85, 3, 42), (2, 4, 54),
+    (2.1, 4, 54)])
+def test_layers_of_neighbours(contact_beads, layers, sites):
+    """The numbers of docs/scoring.md, on a full grid."""
+    xyz = Lattice(4).xyz
+    xyz = xyz[(xyz.sum(axis=1) % 2 == 0) & (np.abs(xyz) <= 4).all(axis=1)]
+    center = np.flatnonzero((xyz == 0).all(axis=1))[0]
+    pairs, _ = find_contacts(xyz[None], contact_beads)
+    ends = np.concatenate(np.divmod(pairs, len(xyz)))
+    assert (ends == center).sum() == sites
+    assert count_layers(contact_beads) == layers
+
+
+def test_contacts_do_not_depend_on_the_bead_size(folder, tmp_path):
+    """Same places on the grid, wider beads: same contacts."""
+    path = folder / "nucleus_0001.h5"
+    wider = shutil.copy(path, tmp_path)
+    with h5py.File(wider, "a") as file:
+        for name in ("bead_nm", "nm_per_unit"):
+            file.attrs[name] *= 1.2
+    for a, b in zip(count_contacts(path, 1.55), count_contacts(wider, 1.55)):
+        np.testing.assert_array_equal(a, b)
 
 
 def test_balance_removes_detection_bias():
@@ -78,7 +106,7 @@ def test_compare_writes_its_results(folder, tmp_path):
         assert (tmp_path / name).exists()
     summary = (tmp_path / "summary.txt").read_text()
     assert "nuclei: 2\n" in summary
-    assert f"contact_nm: {CONTACT_NM}\n" in summary
+    assert f"contact_beads: {CONTACT_BEADS}\n" in summary
     assert "WARNING" not in summary
     assert "+/-" in summary and "perfect model" in summary
 
@@ -88,14 +116,14 @@ def test_added_nuclei_are_counted_once(folder, tmp_path, capsys):
     path = tmp_path / "hic.mcool"
     for seed in (1, 2):
         shutil.copy(folder / f"nucleus_000{seed}.h5", tmp_path)
-        make_hic(tmp_path, path, CONTACT_NM, workers=1)
+        make_hic(tmp_path, path, CONTACT_BEADS, workers=1)
     assert "1 nuclei already counted, 1 to count" in capsys.readouterr().out
     at_once, bins = read_counts(folder / "hic.mcool", 10_000)
     assert (read_counts(path, 10_000)[0] == at_once).all()
     # Nucleus by nucleus, they add up to the map
     assert (add_up(read_contacts(path, 10_000)) == at_once).all()
     # Another contact distance: nothing is kept
-    make_hic(tmp_path, path, CONTACT_NM - 40, workers=1)
+    make_hic(tmp_path, path, 1.2, workers=1)
     assert "0 nuclei already counted" in capsys.readouterr().out
 
 

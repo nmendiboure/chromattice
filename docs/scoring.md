@@ -9,6 +9,35 @@ numbers in both.
 | **Correlations** | are the contacts in the right **places**? | 1 |
 | **Gaps** | all the ratios in one number | 0 |
 
+## What is a contact?
+
+Two beads whose centres are closer than the **capture radius**, `-d`.
+
+![The neighbours of a bead on the grid, and the capture radius](../img/contacts.svg)
+
+On the grid, the neighbours of a bead are in layers, at fixed distances. Only
+the number of layers within the radius matters:
+
+| `-d`, in bead widths | Layers | Sites around a bead |
+|---|---|---|
+| 1.2 | 1 | 12 |
+| **1.55, default** | 1 and 2 | 18 |
+| 1.85 | 1 to 3 | 42 |
+| 2.1 | 1 to 4 | 54 |
+
+**Why not in nm?** The width of a bead changes with `nucleus.density`. The same
+radius in nm would count more layers at a low density than at a high one, and
+the points of a scan could not be compared.
+
+The simulation does not use this radius. To try another one, only `score` or
+`hic` has to run again:
+
+```bash
+chromattice score -i data/scan -e real_map.mcool -d 1.85 -o data/scan/score_1.85
+```
+
+Compare only results made with the same `-d`.
+
 ## Before comparing
 
 Both maps get the same treatment:
@@ -82,7 +111,7 @@ halves of the nuclei of each point, over all the points.
 
 ## What `score` writes
 
-In `<scan>/score/`:
+In `<scan>/score/`, or the folder given with `-o`:
 
 | File | Content |
 |---|---|
