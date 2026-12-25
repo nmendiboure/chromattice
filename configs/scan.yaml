@@ -3,21 +3,20 @@
 # Point 0 is the base config itself, the other points are drawn.
 
 base: g2m_2kb.yaml        # config giving all the other settings
-seed: 4                   # fixes the points drawn
+seed: 5                   # fixes the points drawn
 points: 512               # number of points drawn, best a power of 2
-nuclei: 128                # nuclei per point
+nuclei: 64                # nuclei per point
 
 parameters:               # setting: [lowest, highest, linear or log]
-  nucleus.density: [0.05, 0.09, linear]
-  chromatin.stiffness_kt: [0.9, 1.8, log]
-  loops.cohesins_per_mb: [18, 45, log]
-  loops.active_sites: [0.6, 0.95, linear]
-  loops.spring_kt: [4, 30, log]
-  nucleolus.volume_fraction: [0.2, 0.4, linear]
-  nucleolus.wall_fraction: [0.45, 0.65, linear]  # a volume of 0.4 needs 0.44
-  centromeres.spb_distance_nm: [220, 350, linear]
-  centromeres.tolerance_nm: [8, 50, log]
-  centromeres.spring_kt: [1, 20, log]
-  centromeres.spb_position: [0.75, 0.98, linear]
-  telomeres.position: [0.8, 0.98, linear]
-  telomeres.attraction_kt: [0, 2, linear]
+  nucleus.density: [0.045, 0.08, linear]
+  chromatin.stiffness_kt: [0.6, 1.4, log]
+  loops.cohesins_per_mb: [22, 65, log]
+  loops.active_sites: [0.65, 0.9, linear]
+  nucleolus.volume_fraction: [0.22, 0.36, linear]
+  nucleolus.rdna_pull_kt: [5, 60, log]
+  centromeres.spb_distance_nm: [230, 330, linear]
+  centromeres.spb_position: [0.83, 0.98, linear]
+  telomeres.position: [0.78, 0.96, linear]
+  telomeres.tolerance_nm: [20, 150, log]
+  telomeres.spring_kt: [1, 20, log]
+  telomeres.attraction_kt: [0.2, 1.8, linear]
