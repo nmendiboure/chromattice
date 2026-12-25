@@ -11,7 +11,7 @@ PEAKS = {"A": (1.0, 1.0), "b": (3.6, 0.30), "c": (5.6, 0.38),
 X = {name: x for name, (x, _) in PEAKS.items()}
 
 
-def dna(ax, barriers, title, note):
+def dna(ax, barriers, title):
     """The DNA as a line and its peaks, each one a barrier or not."""
     for name, (x, height) in PEAKS.items():
         s = np.linspace(x - 0.5, x + 0.5, 40)
@@ -23,13 +23,12 @@ def dna(ax, barriers, title, note):
     ax.plot([0, 11], [0, 0], color=INK, lw=2, zorder=2)
     ax.set_xlim(-0.1, 11.1)
     ax.set_ylim(-0.9, 2.9)
-    finish(ax, title, note)
+    finish(ax, title)
 
 
-def finish(ax, title, note):
+def finish(ax, title):
     ax.axis("off")
     ax.set_title(title, fontsize=10.5, fontweight="bold", loc="left")
-    ax.text(0, -0.02, note, transform=ax.transAxes, va="top", fontsize=9)
 
 
 def loop(ax, start, end, height, color):
@@ -54,31 +53,25 @@ def circle(x, y, radius, start, end):
     return np.column_stack([x + radius * np.cos(t), y + radius * np.sin(t)])
 
 
-figure, axes = plt.subplots(2, 2, figsize=(9, 4.7))
-figure.subplots_adjust(hspace=0.6, wspace=0.12)
+figure, axes = plt.subplots(2, 2, figsize=(9, 4))
+figure.subplots_adjust(hspace=0.2, wspace=0.12)
 
 ax = axes[0, 0]
-dna(ax, "ADE", "1. Each nucleus draws its barriers",
-    "A barrier is an Scc1 peak (grey) where a cohesin is already\n"
-    "bound. High peaks are drawn more often than low ones.")
+dna(ax, "ADE", "1. Each nucleus draws its barriers")
 ax.plot(2.2, 2.2, "s", ms=8, color=INK)
 ax.text(2.55, 2.2, "barrier", va="center", fontsize=9)
 ax.plot(4.8, 2.2, "s", ms=8, mfc="white", mec=INK, mew=1.3)
 ax.text(5.15, 2.2, "not a barrier in this nucleus", va="center", fontsize=9)
 
 ax = axes[0, 1]
-dna(ax, "ADE", "2. A cohesin lands anywhere, and slides",
-    "It slides both ways until a barrier stops it.\n"
-    "Here it passes b and c, which are not barriers.")
+dna(ax, "ADE", "2. A cohesin lands anywhere, and slides")
 land(ax, 4.6, "A", "D")
 loop(ax, "A", "D", 2.5, ORANGE)
 loop(ax, "D", "E", 1.4, BLUE)
 ax.text(9.1, 1.6, "another\ncohesin", ha="center", fontsize=8)
 
 ax = axes[1, 0]
-dna(ax, "AcD", "3. Another nucleus, other loops",
-    "Here c is a barrier too, so the loops are smaller.\n"
-    "Loops sit side by side, never crossed.")
+dna(ax, "AcD", "3. Another nucleus, other loops")
 loop(ax, "A", "c", 2.0, ORANGE)
 loop(ax, "c", "D", 1.4, BLUE)
 
@@ -99,8 +92,6 @@ for (x, y), name, dx, dy in ((a, "A", -0.42, -0.3), (d, "D", 0, 0.32),
 ax.set_xlim(-3.3, 5.1)
 ax.set_ylim(-1.1, 2.3)
 ax.set_aspect("equal")
-finish(ax, "4. The first nucleus, in 3D",
-       "Each cohesin that slid is a spring between its two barriers:\n"
-       "the DNA between them makes a loop.")
+finish(ax, "4. The first nucleus, in 3D")
 
 save(figure, "loops")

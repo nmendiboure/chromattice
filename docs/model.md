@@ -8,6 +8,9 @@ Why a grid? It is fast (is this site taken? one number to read) and simple
 
 ![The 3 cubic lattices](../img/lattices.svg)
 
+Orange: one site and its bonds to the neighbours that this cube shows. The
+others are in the next cubes.
+
 | Grid | Neighbours of a site |
 |---|---|
 | Simple cubic | 6: chains look like staircases |
@@ -16,6 +19,29 @@ Why a grid? It is fast (is this site taken? one number to read) and simple
 
 Two beads that follow each other are on neighbouring sites, or on the same
 site: the chain can stretch and shrink a little.
+
+### Which sites can a bead use?
+
+Sites have whole coordinates (x, y, z), and only those where **x + y + z is
+even** exist: one point out of two. The FCC cube drawn above has a side of 2.
+
+Pythagoras gives their distance to (0, 0, 0): √(x² + y² + z²). Two neighbours
+are √2 apart, and this is the width of a bead.
+
+| Point | x + y + z | Distance | In bead widths |
+|---|---|---|---|
+| (1, 0, 0) | 1, odd: **not a site** | | |
+| (1, 1, 0) | 2 | √(1 + 1 + 0) = √2 | 1: a neighbour |
+| (2, 0, 0) | 2 | √(4 + 0 + 0) = 2 | 1.41 |
+| (2, 1, 1) | 4 | √(4 + 1 + 1) = √6 | 1.73 |
+| (2, 2, 0) | 4 | √(4 + 4 + 0) = √8 | 2 |
+
+**Why 12 neighbours?** Two coordinates change by +1 or −1, the third stays:
+3 choices of the third × 4 choices of signs = 12. The sum stays even, so a
+bead never leaves these sites.
+
+These distances also set how many beads count as contacts around a bead: see
+[the capture radius](scoring.md#what-is-a-contact).
 
 ## The nucleus
 
@@ -41,14 +67,22 @@ lives. What is left is a crescent with sharp edges.
 
 ![How cohesins make loops, in 4 steps](../img/loops.svg)
 
+1. Each nucleus draws its **barriers** among the Scc1 peaks (grey): places
+   where a cohesin is already bound. High peaks are drawn more often.
+2. A cohesin lands anywhere and slides both ways until a barrier stops it.
+   Here it passes b and c, which are not barriers.
+3. In another nucleus, c is a barrier too: the loops are smaller. Loops sit
+   side by side, never crossed.
+4. Each cohesin that slid is a spring between its two barriers: the DNA
+   between them makes a loop.
+
 | Setting | Meaning |
 |---|---|
-| `loops.active_sites` | share of the Scc1 peaks that are barriers in each nucleus. High peaks are drawn more often. Lower: larger loops |
+| `loops.active_sites` | share of the Scc1 peaks that are barriers in each nucleus. Lower: larger loops |
 | `loops.cohesins_per_mb` | how many cohesins land and slide. Two between the same barriers make one loop |
 
-A **barrier** is a place where a cohesin is already bound. It stops the
-others, and makes no loop by itself. The Scc1 peaks come from a real
-experiment (Costantino 2020). Barriers too close to each other make no loop.
+A barrier makes no loop by itself, and barriers too close to each other make
+none. The Scc1 peaks come from a real experiment (Costantino 2020).
 
 ## The energies
 

@@ -34,7 +34,4 @@ for k, (title, sites, origin, bonds) in enumerate(cases, 1):
     ax.set_box_aspect((1, 1, 1))
     ax.view_init(18, -60)
     ax.set_axis_off()
-fig.text(0.5, 0.02, "Orange: one site and the bonds to its neighbours that this "
-         "cube shows (the others are in the next cubes).", ha="center",
-         fontsize=8.5)
 save(fig, "lattices")

@@ -15,8 +15,22 @@ Two beads whose centres are closer than the **capture radius**, `-d`.
 
 ![The neighbours of a bead on the grid, and the capture radius](../img/contacts.svg)
 
-On the grid, the neighbours of a bead are in layers, at fixed distances. Only
-the number of layers within the radius matters:
+Orange: one bead. Blue: in contact with it, their centre is within the capture
+radius (the circle; a sphere in 3D). Grey: too far.
+
+The numbers are the layers of neighbours. They are at fixed distances
+([why](model.md#which-sites-can-a-bead-use)):
+
+| Layer | Distance, in bead widths | Sites |
+|---|---|---|
+| 1 | 1 | 12 |
+| 2 | 1.41 | 6 |
+| 3 | 1.73 | 24 |
+| 4 | 2 | 12 |
+
+Layer n is at √n bead widths, so a radius `-d` reaches the layers up to d²:
+1.55² = 2.4, so layers 1 and 2, 12 + 6 = 18 sites. Only the number of layers
+within the radius matters:
 
 | `-d`, in bead widths | Layers | Sites around a bead |
 |---|---|---|

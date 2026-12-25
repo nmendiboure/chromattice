@@ -68,9 +68,4 @@ for ax, title in zip(axes, ("1. The grid, all sites filled",
     ax.set_ylim(-3.7, 3.7)
     ax.set_aspect("equal")
     ax.axis("off")
-fig.supxlabel(
-    "Orange: one bead. Blue: in contact with it, their centre is within the "
-    "capture radius (circle; a sphere in 3D). Grey: too far.\n"
-    "Numbers: layers of neighbours, at 1, 1.41, 1.73 and 2 bead widths. "
-    "In 3D they have 12, 6, 24 and 12 sites.", fontsize=8.5)
 save(fig, "contacts")

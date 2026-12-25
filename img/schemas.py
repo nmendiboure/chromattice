@@ -52,14 +52,9 @@ k, good, bad = 3, (-1, 1), (1, 0)
 lims = (-3.5, 2.6), (-1.0, 1.6)
 fig, axes = plt.subplots(1, 3, figsize=(9, 2.2))
 titles = ["1. Draw a bead", "2. Draw a jump", "3. Accept or refuse"]
-notes = ["at random, among all the beads",
-         "it must stay next to its two\nneighbours, on a free site",
-         "Metropolis rule, from the\nenergy change ΔE"]
 for n, ax in enumerate(axes):
     grid(ax, *lims)
     ax.set_title(titles[n], fontsize=9.5)
-    ax.text(0.5, -0.05, notes[n], transform=ax.transAxes, ha="center",
-            va="top", fontsize=8.5)
     sites = list(main)
     if n == 2:
         sites[k] = good
@@ -123,7 +118,4 @@ for ax, sites, title in zip(axes, (before, after),
     bead(ax, sites[k], INK, ms=13)
 for ax in axes:
     ax.text(*xy(*before[k]) + [0, -0.62], "pivot", fontsize=8.5, ha="center")
-figure_note = ("The end keeps its shape, only the angle at the pivot changes. "
-               "Accepted by the same Metropolis rule.")
-fig.text(0.5, 0.0, figure_note, ha="center", fontsize=8.5)
 save(fig, "pivot")

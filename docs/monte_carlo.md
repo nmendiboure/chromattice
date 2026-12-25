@@ -7,7 +7,8 @@
 *Drawn on a flat grid (6 neighbours per site; 12 in 3D).*
 
 1. Draw a bead at random.
-2. Draw a jump that keeps it next to its two neighbours in the chain.
+2. Draw a jump that keeps it next to its two neighbours in the chain. The
+   red cross is too far from one of them.
 3. Site taken? The try fails.
 4. Compute the energy change ΔE (energies: [model.md](model.md)).
 5. Accept or refuse: the Metropolis rule.
@@ -71,7 +72,8 @@ alike.
 ![A pivot: the end of the chain turns around one bead](../img/pivot.svg)
 
 Bead by bead, a long arm turns very slowly. During the warmup, the engine
-also turns whole chain ends at once, with the same Metropolis rule. Most
+also turns whole chain ends at once, with the same Metropolis rule. The end
+keeps its shape, only the angle at the pivot changes. Most
 pivots fail because the end lands on another chain. In the soft phase it
 may: the arms forget the start in a few thousand steps.
 
